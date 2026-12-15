@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    # Oldest supported glibc: binaries built here run on Ubuntu 22.04+, Fedora, Arch.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev xvfb
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --all --locked
+      - name: udev rules are up to date
+        run: |
+          cargo run --quiet --locked -p umbrella-rgb -- udev-rules > /tmp/rules
+          diff -u packaging/60-umbrella-rgb.rules /tmp/rules
+
+  appimage:
+    needs: check
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: System packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev xvfb
+      - name: Build AppImage
+        run: scripts/build-appimage.sh
+      - name: Smoke test (mock devices, virtual display)
+        run: |
+          APP=$(ls dist/*.AppImage)
+          APPIMAGE_EXTRACT_AND_RUN=1 "$APP" --mock list
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a timeout 15 "$APP" --mock --config /tmp/umbrella-ci || test $? -eq 124
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Umbrella_RGB-AppImage
+          path: dist/*.AppImage
+      - name: Attach to release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*.AppImage

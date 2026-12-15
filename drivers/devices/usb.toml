@@ -1,0 +1,3286 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# USB HID device table. Razer and MSI entries are generated from OpenRGB
+# (RazerDevices.cpp, RazerControllerDetect.cpp, MSIMotherboardControllerDetect.cpp;
+# https://gitlab.com/CalcProgrammer1/OpenRGB, GPL-2.0-or-later). Thank you, OpenRGB.
+#
+# Fields: controller, name, vid, pid, optional interface / usage_page,
+# plus controller-specific keys. Adding a device is usually one entry.
+
+# ---- ASUS Aura (USB) ----
+[[usb]]
+controller = "aura_usb_mainboard"
+name = "ASUS Aura Motherboard"
+vid = 0x0B05
+pid = 0x18F3
+
+[[usb]]
+controller = "aura_usb_mainboard"
+name = "ASUS Aura Motherboard"
+vid = 0x0B05
+pid = 0x1939
+
+[[usb]]
+controller = "aura_usb_mainboard"
+name = "ASUS Aura Motherboard"
+vid = 0x0B05
+pid = 0x19AF
+
+[[usb]]
+controller = "aura_usb_mainboard"
+name = "ASUS Aura Motherboard"
+vid = 0x0B05
+pid = 0x1AA6
+
+[[usb]]
+controller = "aura_usb_mainboard"
+name = "ASUS Aura Motherboard"
+vid = 0x0B05
+pid = 0x1BED
+
+[[usb]]
+controller = "aura_usb_addressable"
+name = "ASUS Aura Addressable"
+vid = 0x0B05
+pid = 0x1867
+
+[[usb]]
+controller = "aura_usb_addressable"
+name = "ASUS Aura Addressable"
+vid = 0x0B05
+pid = 0x1872
+
+[[usb]]
+controller = "aura_usb_addressable"
+name = "ASUS Aura Addressable"
+vid = 0x0B05
+pid = 0x18A3
+
+[[usb]]
+controller = "aura_usb_addressable"
+name = "ASUS Aura Addressable"
+vid = 0x0B05
+pid = 0x18A5
+
+# ---- Gigabyte RGB Fusion 2 motherboard (ITE) ----
+[[usb]]
+controller = "fusion2_usb"
+name = "Gigabyte RGB Fusion 2 (IT8297)"
+vid = 0x048D
+pid = 0x8297
+usage_page = 0xFF89
+
+[[usb]]
+controller = "fusion2_usb"
+name = "Gigabyte RGB Fusion 2 (IT8950)"
+vid = 0x048D
+pid = 0x8950
+usage_page = 0xFF89
+
+[[usb]]
+controller = "fusion2_usb"
+name = "Gigabyte RGB Fusion 2 (IT5702)"
+vid = 0x048D
+pid = 0x5702
+usage_page = 0xFF89
+
+[[usb]]
+controller = "fusion2_usb"
+name = "Gigabyte RGB Fusion 2 (IT5711)"
+vid = 0x048D
+pid = 0x5711
+usage_page = 0xFF89
+
+# ---- Corsair Lighting Node ----
+[[usb]]
+controller = "corsair_lighting_node"
+name = "Corsair Lighting Node Core"
+vid = 0x1B1C
+pid = 0x0C1A
+channels = 1
+
+[[usb]]
+controller = "corsair_lighting_node"
+name = "Corsair Lighting Node Pro"
+vid = 0x1B1C
+pid = 0x0C0B
+channels = 2
+
+[[usb]]
+controller = "corsair_lighting_node"
+name = "Corsair Commander Pro"
+vid = 0x1B1C
+pid = 0x0C10
+channels = 2
+
+[[usb]]
+controller = "corsair_lighting_node"
+name = "Corsair LS100"
+vid = 0x1B1C
+pid = 0x0C1E
+channels = 2
+
+# ---- Logitech HID++ 2.0 (feature 0x8070 / 0x8071) ----
+[[usb]]
+controller = "logitech_hidpp"
+name = "Logitech G502 HERO"
+vid = 0x046D
+pid = 0xC08B
+interface = 1
+usage_page = 0xFF00
+
+[[usb]]
+controller = "logitech_hidpp"
+name = "Logitech G Pro Wireless (wired)"
+vid = 0x046D
+pid = 0xC088
+interface = 2
+
+# ---- SteelSeries ----
+[[usb]]
+controller = "steelseries_rival3"
+name = "SteelSeries Rival 3"
+vid = 0x1038
+pid = 0x184C
+interface = 3
+
+[[usb]]
+controller = "steelseries_rival3"
+name = "SteelSeries Rival 3 (old firmware)"
+vid = 0x1038
+pid = 0x1824
+interface = 3
+
+# ---- NZXT Hue 2 / Kraken ----
+[[usb]]
+controller = "nzxt_hue2"
+name = "NZXT Hue 2"
+vid = 0x1E71
+pid = 0x2001
+channels = 4
+
+[[usb]]
+controller = "nzxt_hue2"
+name = "NZXT Smart Device V2"
+vid = 0x1E71
+pid = 0x2006
+channels = 2
+
+[[usb]]
+controller = "nzxt_hue2"
+name = "NZXT RGB & Fan Controller"
+vid = 0x1E71
+pid = 0x2009
+channels = 2
+
+[[usb]]
+controller = "nzxt_hue2"
+name = "NZXT Kraken X (X53/X63/X73)"
+vid = 0x1E71
+pid = 0x2007
+channels = 1
+
+# ---- Lian Li ----
+[[usb]]
+controller = "lianli_unihub"
+name = "Lian Li Uni Hub"
+vid = 0x0CF2
+pid = 0x7750
+transport = "usb"
+
+# ---- HyperX ----
+# HyperX keyboards/mice use per-model protocols; they are handled through the
+# OpenRGB SDK client for now. Add native entries here as drivers land.
+
+# ---- Razer (generated) ----
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow 2019"
+vid = 0x1532
+pid = 0x0241
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow Chroma"
+vid = 0x1532
+pid = 0x0203
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow Chroma Overwatch"
+vid = 0x1532
+pid = 0x0211
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow Chroma Tournament Edition"
+vid = 0x1532
+pid = 0x0209
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow Chroma V2"
+vid = 0x1532
+pid = 0x0221
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow Elite"
+vid = 0x1532
+pid = 0x0228
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V3"
+vid = 0x1532
+pid = 0x024E
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow V3 Pro (Wired)"
+vid = 0x1532
+pid = 0x025A
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow V3 Pro (Wireless)"
+vid = 0x1532
+pid = 0x025C
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow V3 TKL"
+vid = 0x1532
+pid = 0x0A24
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow V3 Mini (Wired)"
+vid = 0x1532
+pid = 0x0258
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 5
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow V3 Mini (Wireless)"
+vid = 0x1532
+pid = 0x0271
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x05
+rows = 5
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 Pro 75% (Wired)"
+vid = 0x1532
+pid = 0x02B3
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 Pro 75% (Wireless)"
+vid = 0x1532
+pid = 0x02B4
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 75% (Wired)"
+vid = 0x1532
+pid = 0x02A5
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 X"
+vid = 0x1532
+pid = 0x0293
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 TKL (Wired)"
+vid = 0x1532
+pid = 0x02D7
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 TKL (Wireless)"
+vid = 0x1532
+pid = 0x02D5
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 Low Profile TKL (Wired)"
+vid = 0x1532
+pid = 0x02D4
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Blackwidow V4 Low Profile TKL (Wireless)"
+vid = 0x1532
+pid = 0x02D2
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow X Chroma"
+vid = 0x1532
+pid = 0x0216
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer BlackWidow X Chroma Tournament Edition"
+vid = 0x1532
+pid = 0x021A
+interface = 2
+kind = "keyboard"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Cynosa Chroma"
+vid = 0x1532
+pid = 0x022A
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Cynosa v2"
+vid = 0x1532
+pid = 0x025E
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Cynosa Lite"
+vid = 0x1532
+pid = 0x023F
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata Chroma"
+vid = 0x1532
+pid = 0x021E
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata Chroma V2"
+vid = 0x1532
+pid = 0x025D
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata V3"
+vid = 0x1532
+pid = 0x028F
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 10
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata V3 rev2"
+vid = 0x1532
+pid = 0x02A1
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 10
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata V3 TKL"
+vid = 0x1532
+pid = 0x02A3
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 8
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata V3 X"
+vid = 0x1532
+pid = 0x0294
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Ornata V3 X Rev2"
+vid = 0x1532
+pid = 0x02A2
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathStalker Chroma"
+vid = 0x1532
+pid = 0x0204
+interface = 2
+kind = "keyboard"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 12
+
+[[usb]]
+controller = "razer"
+name = "Razer Deathstalker V2"
+vid = 0x1532
+pid = 0x0295
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathStalker V2 Pro TKL (Wired)"
+vid = 0x1532
+pid = 0x0298
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 6
+cols = 17
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathStalker V2 Pro TKL (Wireless)"
+vid = 0x1532
+pid = 0x0296
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x00
+rows = 6
+cols = 17
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathStalker V2 Pro (Wireless)"
+vid = 0x1532
+pid = 0x0290
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x00
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathStalker V2 Pro (Wired)"
+vid = 0x1532
+pid = 0x0292
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x9F
+led_id = 0x00
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman"
+vid = 0x1532
+pid = 0x0227
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman Elite"
+vid = 0x1532
+pid = 0x0226
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 9
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V2 Analog"
+vid = 0x1532
+pid = 0x0266
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 9
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman Mini"
+vid = 0x1532
+pid = 0x0257
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 5
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman Mini Analog"
+vid = 0x1532
+pid = 0x0282
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 5
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman Tournament Edition"
+vid = 0x1532
+pid = 0x0243
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 18
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V2 TKL"
+vid = 0x1532
+pid = 0x026B
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 17
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V2"
+vid = 0x1532
+pid = 0x026C
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V3 Pro"
+vid = 0x1532
+pid = 0x02A6
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V3 Pro TKL White"
+vid = 0x1532
+pid = 0x02A7
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 19
+
+[[usb]]
+controller = "razer"
+name = "Razer Huntsman V3 HE Magnetic Mini"
+vid = 0x1532
+pid = 0x02E4
+interface = 3
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 22
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade (2016)"
+vid = 0x1532
+pid = 0x020F
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade (Late 2016)"
+vid = 0x1532
+pid = 0x0224
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2018 Advanced)"
+vid = 0x1532
+pid = 0x0233
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2018 Base)"
+vid = 0x1532
+pid = 0x023B
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2018 Mercury)"
+vid = 0x1532
+pid = 0x0240
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2019 Advanced)"
+vid = 0x1532
+pid = 0x023A
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2019 Base)"
+vid = 0x1532
+pid = 0x0246
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2019 Mercury)"
+vid = 0x1532
+pid = 0x0245
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2019 Studio)"
+vid = 0x1532
+pid = 0x024D
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2020 Advanced)"
+vid = 0x1532
+pid = 0x0253
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2020 Base)"
+vid = 0x1532
+pid = 0x0255
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade (Late 2020)"
+vid = 0x1532
+pid = 0x0268
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2021 Advanced)"
+vid = 0x1532
+pid = 0x026D
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2021 Base)"
+vid = 0x1532
+pid = 0x026F
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2021 Base)"
+vid = 0x1532
+pid = 0x027A
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (Late 2021 Advanced)"
+vid = 0x1532
+pid = 0x0276
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 14 (2021)"
+vid = 0x1532
+pid = 0x0270
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 14 (2022)"
+vid = 0x1532
+pid = 0x028C
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 14 (2023)"
+vid = 0x1532
+pid = 0x029D
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade 15 (2022)"
+vid = 0x1532
+pid = 0x028A
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Book 13 (2020)"
+vid = 0x1532
+pid = 0x026A
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro (2016)"
+vid = 0x1532
+pid = 0x0210
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 25
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro (2017)"
+vid = 0x1532
+pid = 0x0225
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 25
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro (2017 FullHD)"
+vid = 0x1532
+pid = 0x022F
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 25
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro (2019)"
+vid = 0x1532
+pid = 0x0234
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro (Late 2019)"
+vid = 0x1532
+pid = 0x024C
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro 17 (2020)"
+vid = 0x1532
+pid = 0x0256
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Pro 17 (2021)"
+vid = 0x1532
+pid = 0x0279
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (2016)"
+vid = 0x1532
+pid = 0x0205
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (Late 2016)"
+vid = 0x1532
+pid = 0x0220
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (2017)"
+vid = 0x1532
+pid = 0x022D
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (Late 2017)"
+vid = 0x1532
+pid = 0x0232
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (2019)"
+vid = 0x1532
+pid = 0x0239
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 6
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (Late 2019)"
+vid = 0x1532
+pid = 0x024A
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (2020)"
+vid = 0x1532
+pid = 0x0252
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Blade Stealth (Late 2020)"
+vid = 0x1532
+pid = 0x0259
+interface = 2
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Abyssus Elite DVa Edition"
+vid = 0x1532
+pid = 0x006A
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Abyssus Essential"
+vid = 0x1532
+pid = 0x006B
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk"
+vid = 0x1532
+pid = 0x0064
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk Essential"
+vid = 0x1532
+pid = 0x0065
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk Ultimate"
+vid = 0x1532
+pid = 0x0086
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 14
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk Ultimate (Wireless)"
+vid = 0x1532
+pid = 0x0088
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 14
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V2"
+vid = 0x1532
+pid = 0x0085
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3"
+vid = 0x1532
+pid = 0x0099
+interface = 3
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 11
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 35K"
+vid = 0x1532
+pid = 0x00CB
+interface = 3
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 11
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro (Wired)"
+vid = 0x1532
+pid = 0x00AA
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro (Wireless)"
+vid = 0x1532
+pid = 0x00AB
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro 35K (Wired)"
+vid = 0x1532
+pid = 0x00CC
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro 35K (Wireless)"
+vid = 0x1532
+pid = 0x00CD
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wired)"
+vid = 0x1532
+pid = 0x00D6
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 Pro 35K Phantom Green Edition (Wireless)"
+vid = 0x1532
+pid = 0x00D7
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V3 X HyperSpeed"
+vid = 0x1532
+pid = 0x00B9
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V4 Pro (Wired)"
+vid = 0x1532
+pid = 0x00E2
+interface = 3
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Basilisk V4 Pro (Wireless)"
+vid = 0x1532
+pid = 0x00E3
+interface = 3
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 13
+
+[[usb]]
+controller = "razer"
+name = "Razer Cobra"
+vid = 0x1532
+pid = 0x00A3
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Cobra Pro (Wired)"
+vid = 0x1532
+pid = 0x00AF
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 11
+
+[[usb]]
+controller = "razer"
+name = "Razer Cobra Pro (Wireless)"
+vid = 0x1532
+pid = 0x00B0
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 11
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder Elite"
+vid = 0x1532
+pid = 0x005C
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder Essential"
+vid = 0x1532
+pid = 0x006E
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder Essential V2"
+vid = 0x1532
+pid = 0x0098
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder Essential (White Edition)"
+vid = 0x1532
+pid = 0x0071
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder V2"
+vid = 0x1532
+pid = 0x0084
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder V2 Mini"
+vid = 0x1532
+pid = 0x008C
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder V2 (Wired)"
+vid = 0x1532
+pid = 0x007C
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer DeathAdder V2 (Wireless)"
+vid = 0x1532
+pid = 0x007D
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Diamondback Chroma"
+vid = 0x1532
+pid = 0x004C
+interface = 0
+kind = "mouse"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 21
+
+[[usb]]
+controller = "razer"
+name = "Razer Lancehead 2017 (Wired)"
+vid = 0x1532
+pid = 0x0059
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Lancehead 2017 (Wireless)"
+vid = 0x1532
+pid = 0x005A
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Lancehead 2019 (Wired)"
+vid = 0x1532
+pid = 0x0070
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Lancehead 2019 (Wireless)"
+vid = 0x1532
+pid = 0x006F
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Lancehead Tournament Edition"
+vid = 0x1532
+pid = 0x0060
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Leviathan V2"
+vid = 0x1532
+pid = 0x0532
+interface = 2
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 2
+cols = 9
+
+[[usb]]
+controller = "razer"
+name = "Razer Leviathan V2 X"
+vid = 0x1532
+pid = 0x054A
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 14
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba 2015 (Wired)"
+vid = 0x1532
+pid = 0x0044
+interface = 0
+kind = "mouse"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba (Wireless)"
+vid = 0x1532
+pid = 0x0045
+interface = 0
+kind = "mouse"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba 2018 (Wired)"
+vid = 0x1532
+pid = 0x0073
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba 2018 (Wireless)"
+vid = 0x1532
+pid = 0x0072
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba Elite"
+vid = 0x1532
+pid = 0x006C
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 20
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba Tournament Edition"
+vid = 0x1532
+pid = 0x0046
+interface = 0
+kind = "mouse"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Mamba Hyperflux (Wired)"
+vid = 0x1532
+pid = 0x0069
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Chroma"
+vid = 0x1532
+pid = 0x0053
+interface = 0
+kind = "mouse"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Classic"
+vid = 0x1532
+pid = 0x0093
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Hex V2"
+vid = 0x1532
+pid = 0x0050
+interface = 0
+kind = "mouse"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Left Handed"
+vid = 0x1532
+pid = 0x008D
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Trinity"
+vid = 0x1532
+pid = 0x0067
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Pro (Wired)"
+vid = 0x1532
+pid = 0x008F
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Pro (Wireless)"
+vid = 0x1532
+pid = 0x0090
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 3
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Pro V2 (Wired)"
+vid = 0x1532
+pid = 0x00A7
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Naga Pro V2 (Wireless)"
+vid = 0x1532
+pid = 0x00A8
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 2
+
+[[usb]]
+controller = "razer"
+name = "Razer Viper 8kHz"
+vid = 0x1532
+pid = 0x0091
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Viper Mini"
+vid = 0x1532
+pid = 0x008A
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x04
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Viper Ultimate (Wired)"
+vid = 0x1532
+pid = 0x007A
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Viper Ultimate (Wireless)"
+vid = 0x1532
+pid = 0x007B
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Viper"
+vid = 0x1532
+pid = 0x0078
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x04
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Tartarus Pro"
+vid = 0x1532
+pid = 0x0244
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 21
+
+[[usb]]
+controller = "razer"
+name = "Razer Tartarus V2"
+vid = 0x1532
+pid = 0x022B
+interface = 2
+kind = "keyboard"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 4
+cols = 6
+
+[[usb]]
+controller = "razer"
+name = "Razer Firefly"
+vid = 0x1532
+pid = 0x0C00
+interface = 0
+kind = "mousemat"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Firefly Hyperflux"
+vid = 0x1532
+pid = 0x0068
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 14
+
+[[usb]]
+controller = "razer"
+name = "Razer Firefly V2"
+vid = 0x1532
+pid = 0x0C04
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 19
+
+[[usb]]
+controller = "razer"
+name = "Razer Firefly V2 Pro"
+vid = 0x1532
+pid = 0x0C08
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 17
+
+[[usb]]
+controller = "razer"
+name = "Razer Goliathus"
+vid = 0x1532
+pid = 0x0C01
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Goliathus Chroma 3XL"
+vid = 0x1532
+pid = 0x0C06
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Goliathus Extended"
+vid = 0x1532
+pid = 0x0C02
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Strider Chroma"
+vid = 0x1532
+pid = 0x0C05
+interface = 0
+kind = "mousemat"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 19
+
+[[usb]]
+controller = "razer"
+name = "Razer Kraken Kitty Edition"
+vid = 0x1532
+pid = 0x0F19
+interface = 1
+kind = "headset"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x05
+rows = 1
+cols = 4
+
+[[usb]]
+controller = "razer"
+name = "Razer Core"
+vid = 0x1532
+pid = 0x0215
+interface = 0
+kind = "unknown"
+matrix = "standard"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 9
+
+[[usb]]
+controller = "razer"
+name = "Razer Core X"
+vid = 0x1532
+pid = 0x0F1A
+interface = 2
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Chroma Mug Holder"
+vid = 0x1532
+pid = 0x0F07
+interface = 0
+kind = "unknown"
+matrix = "linear"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Chroma HDK"
+vid = 0x1532
+pid = 0x0F09
+interface = 2
+kind = "led_strip"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 4
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Chroma PC Case Lighting Kit"
+vid = 0x1532
+pid = 0x0F0E
+interface = 2
+kind = "led_strip"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 2
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Base Station Chroma"
+vid = 0x1532
+pid = 0x0F08
+interface = 0
+kind = "headset_stand"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x00
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Mouse Bungee V3 Chroma"
+vid = 0x1532
+pid = 0x0F1D
+interface = 0
+kind = "mouse"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 8
+
+[[usb]]
+controller = "razer"
+name = "Razer Base Station V2 Chroma"
+vid = 0x1532
+pid = 0x0F20
+interface = 0
+kind = "headset_stand"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 8
+
+[[usb]]
+controller = "razer"
+name = "Razer Laptop Stand Chroma"
+vid = 0x1532
+pid = 0x0F0D
+interface = 0
+kind = "led_strip"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Laptop Stand Chroma V2"
+vid = 0x1532
+pid = 0x0F2B
+interface = 0
+kind = "led_strip"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 15
+
+[[usb]]
+controller = "razer"
+name = "Razer Mouse Dock Chroma"
+vid = 0x1532
+pid = 0x007E
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 1
+cols = 1
+
+[[usb]]
+controller = "razer"
+name = "Razer Mouse Dock V2 Pro"
+vid = 0x1532
+pid = 0x00F1
+interface = 3
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0xFF
+led_id = 0x00
+rows = 1
+cols = 8
+
+[[usb]]
+controller = "razer"
+name = "Razer Mouse Dock Pro"
+vid = 0x1532
+pid = 0x00A4
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0xFF
+led_id = 0x00
+rows = 1
+cols = 9
+
+[[usb]]
+controller = "razer"
+name = "Razer Nommo Pro"
+vid = 0x1532
+pid = 0x0518
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 2
+cols = 8
+
+[[usb]]
+controller = "razer"
+name = "Razer Nommo Chroma"
+vid = 0x1532
+pid = 0x0517
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x3F
+led_id = 0x05
+rows = 2
+cols = 24
+
+[[usb]]
+controller = "razer"
+name = "Razer Charging Pad Chroma"
+vid = 0x1532
+pid = 0x0F26
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 10
+
+[[usb]]
+controller = "razer"
+name = "Lian Li O11 Dynamic - Razer Edition"
+vid = 0x1532
+pid = 0x0F13
+interface = 2
+kind = "led_strip"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 4
+cols = 16
+
+[[usb]]
+controller = "razer"
+name = "Razer Raptor 27 (165 Hz)"
+vid = 0x1532
+pid = 0x0F28
+interface = 0
+kind = "unknown"
+matrix = "extended"
+transaction_id = 0x1F
+led_id = 0x00
+rows = 1
+cols = 12
+
+# ---- MSI Mystic Light (generated) ----
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_1720"
+vid = 0x1462
+pid = 0x1720
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B12"
+vid = 0x1462
+pid = 0x7B12
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B16"
+vid = 0x1462
+pid = 0x7B16
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B17"
+vid = 0x1462
+pid = 0x7B17
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B18"
+vid = 0x1462
+pid = 0x7B18
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B50"
+vid = 0x1462
+pid = 0x7B50
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B85"
+vid = 0x1462
+pid = 0x7B85
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B92"
+vid = 0x1462
+pid = 0x7B92
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B93"
+vid = 0x1462
+pid = 0x7B93
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C02"
+vid = 0x1462
+pid = 0x7C02
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C34"
+vid = 0x1462
+pid = 0x7C34
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C35"
+vid = 0x1462
+pid = 0x7C35
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C36"
+vid = 0x1462
+pid = 0x7C36
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C37"
+vid = 0x1462
+pid = 0x7C37
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C56"
+vid = 0x1462
+pid = 0x7C56
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C59"
+vid = 0x1462
+pid = 0x7C59
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C60"
+vid = 0x1462
+pid = 0x7C60
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C67"
+vid = 0x1462
+pid = 0x7C67
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C71"
+vid = 0x1462
+pid = 0x7C71
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C73"
+vid = 0x1462
+pid = 0x7C73
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C75"
+vid = 0x1462
+pid = 0x7C75
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C76"
+vid = 0x1462
+pid = 0x7C76
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C77"
+vid = 0x1462
+pid = 0x7C77
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C79"
+vid = 0x1462
+pid = 0x7C79
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C80"
+vid = 0x1462
+pid = 0x7C80
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C81"
+vid = 0x1462
+pid = 0x7C81
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C82"
+vid = 0x1462
+pid = 0x7C82
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C83"
+vid = 0x1462
+pid = 0x7C83
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C84"
+vid = 0x1462
+pid = 0x7C84
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C86"
+vid = 0x1462
+pid = 0x7C86
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C87"
+vid = 0x1462
+pid = 0x7C87
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C90"
+vid = 0x1462
+pid = 0x7C90
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C91"
+vid = 0x1462
+pid = 0x7C91
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C92"
+vid = 0x1462
+pid = 0x7C92
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C94"
+vid = 0x1462
+pid = 0x7C94
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C95"
+vid = 0x1462
+pid = 0x7C95
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C98"
+vid = 0x1462
+pid = 0x7C98
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D03"
+vid = 0x1462
+pid = 0x7D03
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D04"
+vid = 0x1462
+pid = 0x7D04
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D06"
+vid = 0x1462
+pid = 0x7D06
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D07"
+vid = 0x1462
+pid = 0x7D07
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D08"
+vid = 0x1462
+pid = 0x7D08
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D09"
+vid = 0x1462
+pid = 0x7D09
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D13"
+vid = 0x1462
+pid = 0x7D13
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D14"
+vid = 0x1462
+pid = 0x7D14
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D15"
+vid = 0x1462
+pid = 0x7D15
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D17"
+vid = 0x1462
+pid = 0x7D17
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D18"
+vid = 0x1462
+pid = 0x7D18
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D19"
+vid = 0x1462
+pid = 0x7D19
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D20"
+vid = 0x1462
+pid = 0x7D20
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D25"
+vid = 0x1462
+pid = 0x7D25
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D27"
+vid = 0x1462
+pid = 0x7D27
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D28"
+vid = 0x1462
+pid = 0x7D28
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D29"
+vid = 0x1462
+pid = 0x7D29
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D30"
+vid = 0x1462
+pid = 0x7D30
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D31"
+vid = 0x1462
+pid = 0x7D31
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D32"
+vid = 0x1462
+pid = 0x7D32
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D33"
+vid = 0x1462
+pid = 0x7D33
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D36"
+vid = 0x1462
+pid = 0x7D36
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D37"
+vid = 0x1462
+pid = 0x7D37
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D38"
+vid = 0x1462
+pid = 0x7D38
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D40"
+vid = 0x1462
+pid = 0x7D40
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D41"
+vid = 0x1462
+pid = 0x7D41
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D42"
+vid = 0x1462
+pid = 0x7D42
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D43"
+vid = 0x1462
+pid = 0x7D43
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D46"
+vid = 0x1462
+pid = 0x7D46
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D50"
+vid = 0x1462
+pid = 0x7D50
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D51"
+vid = 0x1462
+pid = 0x7D51
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D52"
+vid = 0x1462
+pid = 0x7D52
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D53"
+vid = 0x1462
+pid = 0x7D53
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D54"
+vid = 0x1462
+pid = 0x7D54
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D59"
+vid = 0x1462
+pid = 0x7D59
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D67"
+vid = 0x1462
+pid = 0x7D67
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D69"
+vid = 0x1462
+pid = 0x7D69
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D70"
+vid = 0x1462
+pid = 0x7D70
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D73"
+vid = 0x1462
+pid = 0x7D73
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D74"
+vid = 0x1462
+pid = 0x7D74
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D75"
+vid = 0x1462
+pid = 0x7D75
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D76"
+vid = 0x1462
+pid = 0x7D76
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D77"
+vid = 0x1462
+pid = 0x7D77
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D78"
+vid = 0x1462
+pid = 0x7D78
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D86"
+vid = 0x1462
+pid = 0x7D86
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D88"
+vid = 0x1462
+pid = 0x7D88
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D89"
+vid = 0x1462
+pid = 0x7D89
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D90"
+vid = 0x1462
+pid = 0x7D90
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D91"
+vid = 0x1462
+pid = 0x7D91
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D93"
+vid = 0x1462
+pid = 0x7D93
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D96"
+vid = 0x1462
+pid = 0x7D96
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D97"
+vid = 0x1462
+pid = 0x7D97
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D98"
+vid = 0x1462
+pid = 0x7D98
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7D99"
+vid = 0x1462
+pid = 0x7D99
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E01"
+vid = 0x1462
+pid = 0x7E01
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E03"
+vid = 0x1462
+pid = 0x7E03
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E06"
+vid = 0x1462
+pid = 0x7E06
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E07"
+vid = 0x1462
+pid = 0x7E07
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E09"
+vid = 0x1462
+pid = 0x7E09
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E10"
+vid = 0x1462
+pid = 0x7E10
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E20"
+vid = 0x1462
+pid = 0x7E20
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E30"
+vid = 0x1462
+pid = 0x7E30
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E32"
+vid = 0x1462
+pid = 0x7E32
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E34"
+vid = 0x1462
+pid = 0x7E34
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E59"
+vid = 0x1462
+pid = 0x7E59
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E66"
+vid = 0x1462
+pid = 0x7E66
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E70"
+vid = 0x1462
+pid = 0x7E70
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E76"
+vid = 0x1462
+pid = 0x7E76
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E80"
+vid = 0x1462
+pid = 0x7E80
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E81"
+vid = 0x1462
+pid = 0x7E81
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7E86"
+vid = 0x1462
+pid = 0x7E86
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_B926"
+vid = 0x1462
+pid = 0xB926
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_3EA4"
+vid = 0x1462
+pid = 0x3EA4
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_4459"
+vid = 0x1462
+pid = 0x4459
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B10"
+vid = 0x1462
+pid = 0x7B10
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B94"
+vid = 0x1462
+pid = 0x7B94
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7B96"
+vid = 0x1462
+pid = 0x7B96
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C42"
+vid = 0x1462
+pid = 0x7C42
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C70"
+vid = 0x1462
+pid = 0x7C70
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C85"
+vid = 0x1462
+pid = 0x7C85
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C88"
+vid = 0x1462
+pid = 0x7C88
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C89"
+vid = 0x1462
+pid = 0x7C89
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C96"
+vid = 0x1462
+pid = 0x7C96
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_7C99"
+vid = 0x1462
+pid = 0x7C99
+usage_page = 0x0001
+
+[[usb]]
+controller = "msi_mystic_light"
+name = "MSI Mystic Light MS_905D"
+vid = 0x1462
+pid = 0x905D
+usage_page = 0x0001
+

@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[package]
+name = "umbrella-rgb"
+description = "Umbrella RGB: open source RGB lighting control for Linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "umbrella-rgb"
+path = "src/main.rs"
+
+[dependencies]
+umbrella-core.workspace = true
+umbrella-drivers.workspace = true
+openrgb-client.workspace = true
+serde.workspace = true
+toml.workspace = true
+anyhow.workspace = true
+log.workspace = true
+libc.workspace = true
+parking_lot.workspace = true
+env_logger = { version = "0.11", default-features = false, features = ["auto-color", "humantime"] }
+clap = { version = "4", features = ["derive"] }
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "renderer-femtovg", "accessibility", "unstable-winit-030"] }
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+ksni = { version = "0.3", default-features = false, features = ["blocking", "async-io"] }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[dev-dependencies]
+tempfile = "3"

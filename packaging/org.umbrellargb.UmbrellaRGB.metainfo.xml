@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<component type="desktop-application">
+  <id>org.umbrellargb.UmbrellaRGB</id>
+  <name>Umbrella RGB</name>
+  <summary>Control the RGB lighting of your PC</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-2.0-or-later</project_license>
+  <description>
+    <p>Umbrella RGB controls the lighting of graphics cards, motherboards, memory, fans and peripherals on Linux, with native drivers and OpenRGB support.</p>
+  </description>
+  <launchable type="desktop-id">umbrella-rgb.desktop</launchable>
+  <url type="homepage">https://github.com/RichUmbrella/umbrella-rgb</url>
+  <releases><release version="0.1.0" date="2026-12-15"/></releases>
+</component>

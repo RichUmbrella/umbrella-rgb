@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[workspace]
+resolver = "2"
+members = ["core", "drivers", "openrgb-client", "app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+repository = "https://github.com/RichUmbrella/umbrella-rgb"
+rust-version = "1.82"
+
+[workspace.dependencies]
+umbrella-core = { path = "core" }
+umbrella-drivers = { path = "drivers" }
+openrgb-client = { path = "openrgb-client" }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+thiserror = "2"
+anyhow = "1"
+log = "0.4"
+libc = "0.2"
+parking_lot = "0.12"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

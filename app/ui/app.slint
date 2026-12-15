@@ -1,0 +1,2291 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { ComboBox, LineEdit, ScrollView, SpinBox, TextEdit, Palette } from "std-widgets.slint";
+import { Theme, Tooltip, Tip, Card, Swatch, NavButton, Icon, IconButton, PageHeader, Label, Tile, AButton, ASlider, AToggle, ACheck, StatusPill, PageFade } from "widgets.slint";
+
+export { Theme }
+
+export struct DeviceItem {
+    name: string,
+    // Name without the vendor prefix, for the list.
+    short: string,
+    kind: string,
+    vendor: string,
+    driver: string,
+    error: string,
+    selected: bool,
+    grouped: bool,
+}
+
+// One lighting slot of a multi-slot controller (motherboard RGB Fusion).
+export struct SlotItem {
+    slot: int,
+    // 0 on the board, 1 fans, 2 deleted.
+    role: int,
+    name: string,
+}
+
+export struct LedItem {
+    x: float,
+    y: float,
+    color: color,
+    selected: bool,
+    name: string,
+    // 0 light, 1 graphics-card fan ring, 2 logo / light-bar segment, 3 keycap, 4 memory light bar.
+    role: int,
+}
+
+export struct PresetItem {
+    name: string,
+    builtin: bool,
+    c1: color,
+    c2: color,
+    c3: color,
+    kind: string,
+}
+
+// Live colour samples (start, middle, end) of a device.
+export struct GlowItem {
+    a: color,
+    b: color,
+    c: color,
+}
+
+export struct RuleItem {
+    left: string,
+    right: string,
+}
+
+// Seven swept fan blades in a 100x100 box, centred at 50,50.
+global Art {
+    out property <string> blades: "M 63.0 50.0 Q 80.0 51.5 87.5 73.0 A 44 44 0 0 1 70.0 89.2 Q 67.6 76.8 61.4 56.2 Z M 58.1 60.2 Q 67.5 74.4 55.4 93.7 A 44 44 0 0 1 31.8 90.1 Q 40.0 80.4 52.2 62.8 Z M 47.1 62.7 Q 41.9 78.9 19.2 81.5 A 44 44 0 0 1 7.3 60.7 Q 20.0 61.2 41.4 59.7 Z M 38.3 55.6 Q 22.4 61.6 6.2 45.6 A 44 44 0 0 1 15.0 23.3 Q 22.6 33.5 37.0 49.3 Z M 38.3 44.4 Q 23.7 35.6 26.2 13.0 A 44 44 0 0 1 49.0 6.0 Q 45.8 18.3 42.4 39.4 Z M 47.1 37.3 Q 44.8 20.5 64.1 8.3 A 44 44 0 0 1 83.8 21.8 Q 72.2 26.9 53.5 37.5 Z M 58.1 39.8 Q 69.9 27.5 91.4 35.0 A 44 44 0 0 1 93.1 58.8 Q 81.9 53.0 62.0 45.0 Z";
+    // Hardware is drawn in dark metal and PCB colours in both themes, like the real thing.
+    out property <color> metal: #1a1e25;
+    out property <color> metal-2: #262b34;
+    out property <color> metal-edge: #3b424e;
+    out property <color> pcb: #10161a;
+    out property <color> gold: #c9a24a;
+}
+
+// A fan drawn with blades and a hub. `glow` lights its ring (graphics-card fans).
+component FanArt inherits Rectangle {
+    in property <color> glow: transparent;
+    in property <bool> lit;
+    border-radius: self.width / 2;
+    background: #0b0d11;
+    if root.lit: Rectangle {
+        // Soft halo outside the ring, drawn as a gradient rather than a blur.
+        x: -parent.width * 0.12; y: -parent.height * 0.12; width: parent.width * 1.24; height: parent.height * 1.24;
+        border-radius: self.width / 2;
+        background: @radial-gradient(circle, transparent 0%, transparent 38%, root.glow.with-alpha(0.45) 41%, root.glow.with-alpha(0) 50%);
+    }
+    Rectangle {
+        border-radius: self.width / 2;
+        background: #0b0d11;
+        border-width: max(3px, root.width * 0.035);
+        border-color: root.lit ? root.glow : Art.metal-edge;
+        // Only a few fans per card, so a real glow is affordable here.
+        drop-shadow-blur: root.lit ? 18px : 0px;
+        drop-shadow-color: root.glow.with-alpha(0.7);
+    }
+    Path {
+        x: parent.width * 0.06; y: parent.height * 0.06; width: parent.width * 0.88; height: parent.height * 0.88;
+        viewbox-width: 100; viewbox-height: 100;
+        commands: Art.blades;
+        fill: @linear-gradient(135deg, #3a414c 0%, #20252d 100%);
+        stroke: #0b0d11;
+        stroke-width: 0.6px;
+    }
+    Rectangle {
+        x: parent.width * 0.36; y: parent.height * 0.36; width: parent.width * 0.28; height: self.width;
+        border-radius: self.width / 2;
+        background: @radial-gradient(circle, #3a414c 0%, #1c2027 100%);
+        border-width: 1px; border-color: #00000080;
+        Rectangle {
+            x: parent.width * 0.3; y: parent.height * 0.3; width: parent.width * 0.4; height: self.width; border-radius: self.width / 2;
+            background: root.lit ? root.glow.with-alpha(0.55) : #2c323b;
+        }
+    }
+}
+
+component DevicePicture inherits Rectangle {
+    in property <string> kind;
+    in property <[LedItem]> leds;
+    in property <int> focused-led: -1;
+    // Width:height of the drawing and the closest LED distance (in picture heights), both from Rust.
+    in property <float> aspect: 1.4;
+    in property <float> spacing: 1;
+    callback led-pressed(int, bool);
+    callback rect-selected(float, float, float, float, bool);
+    callback select-all();
+    callback focus-moved(int);
+    // A soft neutral light behind the hardware, like a photo backdrop.
+    background: @radial-gradient(circle, Theme.dark ? #222328 : #ffffff 0%, Theme.card 75%);
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: fs.has-focus ? Theme.accent : Theme.line;
+    clip: true;
+    accessible-role: list;
+    accessible-label: "Device picture. Click LEDs to select them, drag to select several, arrow keys to move, space to select.";
+
+    // The drawing area keeps the device's proportions; LED x/y (0..1) map into it.
+    // Room around the drawing for the device body, bracket and halos.
+    property <length> margin-x: kind == "Graphics card" || kind == "Keyboard" ? 64px : 88px;
+    property <length> margin-y: 64px;
+    property <length> ch: min(root.height - margin-y, (root.width - margin-x) / aspect);
+    property <length> cw: ch * aspect;
+    property <length> cx0: (root.width - cw) / 2;
+    property <length> cy0: (root.height - ch) / 2;
+    property <length> dot: clamp(spacing * ch * 0.6, 9px, 20px);
+    property <length> pad: dot / 2 + 16px;
+    property <bool> is-fan: kind == "Fan" || kind == "Cooler";
+    property <bool> is-gpu: kind == "Graphics card";
+    property <bool> is-ram: kind == "Memory";
+    property <bool> is-board: kind == "Motherboard";
+    property <bool> is-keys: kind == "Keyboard";
+    // Size of a graphics-card fan: fills the card height, never overlaps its neighbour.
+    property <length> fan: min(ch * 0.82, cw / max(1, leds.length) * 0.92);
+
+
+
+    // ---------- fan ----------
+    if is-fan: Rectangle {
+        x: cx0 - pad; y: cy0 - pad; width: cw + pad * 2; height: ch + pad * 2;
+        border-radius: self.width * 0.12;
+        background: @linear-gradient(150deg, Art.metal-2 0%, Art.metal 100%);
+        border-width: 1px; border-color: Art.metal-edge;
+        // Mounting holes in the corners.
+        for k in 4: Rectangle {
+            property <length> s: parent.width * 0.07;
+            x: mod(k, 2) == 0 ? parent.width * 0.05 : parent.width * 0.95 - s;
+            y: k < 2 ? parent.height * 0.05 : parent.height * 0.95 - s;
+            width: s; height: s; border-radius: s / 2;
+            background: #07080b; border-width: 1px; border-color: Art.metal-edge;
+        }
+        FanArt { x: pad + cw * 0.06; y: pad + ch * 0.06; width: cw * 0.88; height: ch * 0.88; }
+        // Diffuser ring the LEDs sit in.
+        Rectangle {
+            x: pad + cw * 0.1 - root.dot * 0.6; y: pad + ch * 0.1 - root.dot * 0.6;
+            width: cw * 0.8 + root.dot * 1.2; height: self.width;
+            border-radius: self.width / 2;
+            border-width: root.dot * 1.2; border-color: #ffffff0d;
+        }
+    }
+
+    // ---------- graphics card ----------
+    if is-gpu: Rectangle {
+        x: cx0 - 14px; y: cy0 + ch * 0.5 - fan / 2 - 18px; width: cw + 28px; height: fan + 36px;
+        // Backplate edge peeking out above the shroud.
+        Rectangle { x: 6px; y: -5px; width: parent.width - 18px; height: 8px; border-radius: 3px; background: #2e343e; }
+        // Bracket with vents.
+        Rectangle {
+            x: -12px; y: 2px; width: 10px; height: parent.height - 4px; border-radius: 2px;
+            background: @linear-gradient(90deg, #9aa1ab 0%, #6d737c 100%);
+            for k in 5: Rectangle { x: 3px; y: 10px + k * (parent.height - 20px) / 5; width: 4px; height: (parent.height - 20px) / 5 - 6px; border-radius: 2px; background: #3d424a; }
+        }
+        // Angular shroud.
+        Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 240; viewbox-height: 100;
+            commands: "M 8 0 L 232 0 L 240 8 L 240 84 L 226 100 L 14 100 L 0 86 L 0 8 Z";
+            fill: @linear-gradient(170deg, Art.metal-2 0%, Art.metal 55%, #121519 100%);
+            stroke: Art.metal-edge;
+            stroke-width: 1px;
+        }
+        // Accent cuts along the shroud.
+        Path {
+            width: parent.width; height: parent.height;
+            viewbox-width: 240; viewbox-height: 100;
+            commands: "M 0 70 L 30 92 L 120 92 M 240 30 L 212 8 L 130 8";
+            stroke: #4a5260;
+            stroke-width: 1.5px;
+        }
+        // PCIe connector.
+        Rectangle {
+            x: parent.width * 0.12; y: parent.height - 1px; width: parent.width * 0.4; height: 9px;
+            background: Art.pcb; border-radius: 1px;
+            for k in 18: Rectangle { x: 3px + k * (parent.width - 6px) / 18; y: 2px; width: (parent.width - 6px) / 18 - 2px; height: 6px; background: Art.gold; }
+        }
+    }
+
+    // ---------- memory ----------
+    if is-ram: Rectangle {
+        x: cx0 - 12px; y: cy0 + ch * 0.5 - root.dot * 1.4; width: cw + 24px; height: max(ch * 0.9, 84px) + root.dot * 1.4 + 26px;
+        // PCB with gold contacts and a key notch.
+        Rectangle {
+            x: 6px; y: parent.height - 32px; width: parent.width - 12px; height: 32px;
+            background: Art.pcb; border-radius: 2px;
+            for k in 32: Rectangle {
+                x: 6px + k * (parent.width - 12px) / 32; y: parent.height - 9px;
+                width: (parent.width - 12px) / 32 - 2px; height: 7px;
+                background: abs(k - 19) < 1 ? Art.pcb : Art.gold;
+            }
+        }
+        // Heat spreader with a diffuser bar along the top.
+        Path {
+            width: parent.width; height: parent.height - 24px;
+            viewbox-width: 400; viewbox-height: 100;
+            commands: "M 0 6 L 6 0 L 394 0 L 400 6 L 400 100 L 0 100 Z";
+            fill: @linear-gradient(180deg, Art.metal-2 0%, Art.metal 100%);
+            stroke: Art.metal-edge;
+            stroke-width: 1px;
+        }
+        Path {
+            width: parent.width; height: parent.height - 24px;
+            viewbox-width: 400; viewbox-height: 100;
+            commands: "M 20 92 L 70 50 L 150 50 M 380 92 L 330 50 L 250 50";
+            stroke: #4a5260;
+            stroke-width: 1.2px;
+        }
+        Rectangle {
+            x: 10px; y: 6px; width: parent.width - 20px; height: root.dot * 1.6;
+            border-radius: 4px;
+            background: #ffffff10;
+        }
+    }
+
+    // ---------- motherboard ----------
+    if is-board: Rectangle {
+        x: cx0 - pad; y: cy0 - pad; width: cw + pad * 2; height: ch + pad * 2;
+        border-radius: 6px;
+        background: @linear-gradient(160deg, #161c21 0%, Art.pcb 100%);
+        border-width: 1px; border-color: #2a333b;
+        // Mounting holes.
+        for k in 6: Rectangle {
+            x: mod(k, 2) == 0 ? 8px : parent.width - 18px;
+            y: 8px + floor(k / 2) * (parent.height - 26px) / 2;
+            width: 10px; height: 10px; border-radius: 5px;
+            background: #07090b; border-width: 2px; border-color: #8a7a4a;
+        }
+        // Rear I/O cover.
+        Rectangle { x: 0; y: parent.height * 0.06; width: parent.width * 0.16; height: parent.height * 0.36; border-radius: 3px; background: @linear-gradient(90deg, #2b313a 0%, #1c2128 100%); border-width: 1px; border-color: #3a424d; }
+        // CPU socket.
+        Rectangle {
+            x: parent.width * 0.3; y: parent.height * 0.1; width: parent.width * 0.3; height: self.width;
+            border-radius: 4px; background: #0b0f12; border-width: 2px; border-color: #3a424d;
+            Rectangle { x: parent.width * 0.18; y: parent.height * 0.18; width: parent.width * 0.64; height: self.width; border-radius: 3px; background: #9aa1ab40; }
+        }
+        // VRM heatsinks.
+        Rectangle { x: parent.width * 0.2; y: parent.height * 0.08; width: parent.width * 0.06; height: parent.height * 0.32; border-radius: 3px; background: @linear-gradient(90deg, #3a414c 0%, #23282f 100%); }
+        Rectangle { x: parent.width * 0.3; y: parent.height * 0.04; width: parent.width * 0.3; height: parent.height * 0.04; border-radius: 3px; background: @linear-gradient(180deg, #3a414c 0%, #23282f 100%); }
+        // Memory slots.
+        for k in 4: Rectangle { x: parent.width * 0.68 + k * parent.width * 0.05; y: parent.height * 0.06; width: parent.width * 0.025; height: parent.height * 0.42; border-radius: 2px; background: #252c33; border-width: 1px; border-color: #353e47; }
+        // PCIe slots.
+        for k in 3: Rectangle { x: parent.width * 0.1; y: parent.height * (0.58 + k * 0.12); width: parent.width * (k == 0 ? 0.62 : 0.5); height: parent.height * 0.028; border-radius: 2px; background: k == 0 ? #3a414c : #252c33; }
+        // Chipset heatsink.
+        Rectangle { x: parent.width * 0.72; y: parent.height * 0.66; width: parent.width * 0.2; height: parent.height * 0.22; border-radius: 4px; background: @linear-gradient(150deg, #3a414c 0%, #1f242b 100%); border-width: 1px; border-color: #4a5260; }
+    }
+
+    // ---------- keyboard ----------
+    if is-keys: Rectangle {
+        x: cx0 - pad; y: cy0 - pad; width: cw + pad * 2; height: ch + pad * 2;
+        border-radius: 8px;
+        background: @linear-gradient(180deg, Art.metal-2 0%, Art.metal 100%);
+        border-width: 1px; border-color: Art.metal-edge;
+        Rectangle { x: pad * 0.5; y: pad * 0.5; width: parent.width - pad; height: parent.height - pad; border-radius: 8px; background: #0a0c10; }
+        // Rounded front lip.
+        Rectangle { x: 10px; y: parent.height - 2px; width: parent.width - 20px; height: 10px; border-radius: 5px; background: @linear-gradient(180deg, Art.metal-edge 0%, Art.metal 100%); }
+    }
+
+    // ---------- anything else ----------
+    if !is-fan && !is-gpu && !is-ram && !is-board && !is-keys: Rectangle {
+        x: cx0 - pad; y: cy0 - pad; width: cw + pad * 2; height: ch + pad * 2;
+        border-radius: kind == "Mouse" ? self.width / 2 : 14px;
+        background: @linear-gradient(160deg, Art.metal-2 0%, Art.metal 100%);
+        border-width: 1px; border-color: Art.metal-edge;
+    }
+
+    drag := TouchArea {
+        property <bool> additive;
+        // `pressed` is already false when the up event arrives, so track the drag ourselves.
+        property <bool> dragging;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                self.additive = e.modifiers.shift || e.modifiers.control;
+                self.dragging = true;
+                fs.focus();
+            }
+            if (e.kind == PointerEventKind.up && self.dragging) {
+                self.dragging = false;
+                // Convert to LED coordinates (0..1 across the drawing area).
+                root.rect-selected(
+                    (min(self.pressed-x, self.mouse-x) - root.cx0) / root.cw,
+                    (min(self.pressed-y, self.mouse-y) - root.cy0) / root.ch,
+                    (max(self.pressed-x, self.mouse-x) - root.cx0) / root.cw,
+                    (max(self.pressed-y, self.mouse-y) - root.cy0) / root.ch,
+                    self.additive);
+            }
+        }
+    }
+
+    // ---------- LEDs ----------
+    property <length> key: clamp(root.spacing * root.ch * 0.86, 8px, 40px);
+    for led[i] in leds: Rectangle {
+        property <length> cx: root.cx0 + led.x * root.cw;
+        property <length> cy: root.cy0 + led.y * root.ch;
+        property <bool> focused: i == root.focused-led;
+        // Lit-ness: black means off, so it gets no halo.
+        property <bool> on: led.color.red + led.color.green + led.color.blue > 24;
+        // Size of the LED's hit area / body for each role.
+        property <length> w: led.role == 1 ? root.fan : led.role == 2 ? max(root.cw * 0.16, 28px) : led.role == 3 ? root.key : led.role == 4 ? min(root.cw / max(1, root.leds.length) * 0.84, 60px) : root.dot;
+        property <length> h: led.role == 1 ? root.fan : led.role == 2 ? clamp(root.ch * 0.08, 8px, 14px) : led.role == 3 ? root.key : led.role == 4 ? root.dot : root.dot;
+
+        // Halo: a radial gradient (cheap) rather than a blur.
+        if on && led.role != 1 && led.role != 3: Rectangle {
+            property <length> s: max(parent.w, parent.h) * (led.role == 2 ? 1.5 : led.role == 0 && parent.w < 14px ? 3.6 : 2.8);
+            x: parent.cx - s / 2; y: parent.cy - s / 2; width: s; height: s;
+            border-radius: s / 2;
+            background: @radial-gradient(circle, led.color.with-alpha(0.7) 0%, led.color.with-alpha(0.25) 35%, led.color.with-alpha(0) 70%);
+        }
+
+        body := Rectangle {
+            x: parent.cx - parent.w / 2;
+            y: parent.cy - parent.h / 2;
+            width: parent.w;
+            height: parent.h;
+            border-radius: led.role == 1 ? self.width / 2 : led.role == 3 ? 4px : led.role == 2 || led.role == 4 ? 4px : self.width / 2;
+            accessible-role: checkbox;
+            accessible-label: led.name;
+            accessible-checked: led.selected;
+
+            if led.role == 1: FanArt { glow: led.color; lit: on; }
+            if led.role == 3 && on: Rectangle {
+                // Backlight spilling out around the cap.
+                x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 6px;
+                background: led.color.with-alpha(0.28);
+            }
+            if led.role == 3: Rectangle {
+                // Keycap lit from below: dark cap, coloured glow around and under it.
+                border-radius: 4px;
+                background: #101318;
+                border-width: 1px;
+                border-color: on ? led.color.with-alpha(0.9) : #2a3039;
+                Rectangle {
+                    x: 2px; y: 2px; width: parent.width - 4px; height: parent.height - 4px; border-radius: 3px;
+                    background: led.color.with-alpha(on ? 0.82 : 0);
+                    // Sculpted cap: a sheen on the top face and a darker front edge.
+                    Rectangle { border-radius: 3px; background: @linear-gradient(180deg, #ffffff38 0%, #ffffff00 55%, #00000040 100%); }
+                }
+            }
+            if led.role != 1 && led.role != 3: Rectangle {
+                border-radius: parent.border-radius;
+                // A hot white-ish core fading to the LED's colour.
+                background: on ? @radial-gradient(circle, #ffffff 0%, led.color 55%, led.color.darker(0.15) 100%) : #050608;
+                border-width: 1px;
+                border-color: on ? led.color.with-alpha(0.6) : #ffffff30;
+            }
+
+            // Selection and focus rings sit outside the light so its colour stays visible.
+            if led.selected || focused: Rectangle {
+                x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px;
+                border-radius: led.role == 3 || led.role == 2 || led.role == 4 ? 7px : self.width / 2;
+                border-width: 2px;
+                border-color: led.selected ? Theme.accent : Theme.text;
+            }
+            TouchArea {
+                mouse-cursor: pointer;
+                pointer-event(e) => {
+                    if (e.kind == PointerEventKind.down) {
+                        root.led-pressed(i, e.modifiers.shift || e.modifiers.control);
+                        fs.focus();
+                    }
+                }
+            }
+        }
+    }
+
+    if drag.pressed: Rectangle {
+        x: min(drag.pressed-x, drag.mouse-x);
+        y: min(drag.pressed-y, drag.mouse-y);
+        width: abs(drag.mouse-x - drag.pressed-x);
+        height: abs(drag.mouse-y - drag.pressed-y);
+        border-radius: 4px;
+        background: Theme.accent.with-alpha(0.12);
+        border-color: Theme.accent;
+        border-width: 1px;
+    }
+
+    fs := FocusScope {
+        x: 0; y: 0; width: 0; height: 0;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) { root.focus-moved(1); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.UpArrow) { root.focus-moved(-1); return accept; }
+            if (e.text == " ") { root.led-pressed(root.focused-led, true); return accept; }
+            if (e.modifiers.control && e.text == "a") { root.select-all(); return accept; }
+            reject
+        }
+    }
+}
+
+component ColorWheel inherits Rectangle {
+    in property <image> wheel;
+    callback pressed-at(float, float);
+    callback dragged-to(float, float);
+    callback released();
+    accessible-role: slider;
+    accessible-label: "Colour wheel: outer ring picks the hue, inner square picks saturation (left to right) and brightness (top to bottom)";
+    Image { source: root.wheel; width: parent.width; height: parent.height; }
+    TouchArea {
+        mouse-cursor: crosshair;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.pressed-at(self.mouse-x / root.width, self.mouse-y / root.height); }
+            if (e.kind == PointerEventKind.up) { root.released(); }
+        }
+        moved => {
+            if (self.pressed) { root.dragged-to(self.mouse-x / root.width, self.mouse-y / root.height); }
+        }
+    }
+}
+
+// Icon for a device kind.
+component DeviceIcon inherits Icon {
+    in property <string> kind;
+    source: kind == "Graphics card" ? @image-url("icons/dev-gpu.svg")
+        : kind == "Memory" ? @image-url("icons/dev-ram.svg")
+        : (kind == "Fan" || kind == "Cooler") ? @image-url("icons/dev-fan.svg")
+        : kind == "Keyboard" ? @image-url("icons/dev-keyboard.svg")
+        : kind == "Motherboard" ? @image-url("icons/dev-board.svg")
+        : kind == "Mouse" ? @image-url("icons/dev-mouse.svg")
+        : kind == "LED strip" ? @image-url("icons/dev-strip.svg")
+        : (kind == "Headset" || kind == "Headset stand") ? @image-url("icons/dev-headset.svg")
+        : @image-url("icons/chip.svg");
+}
+
+// Friendly empty state: an icon, a title and a line of help.
+component EmptyState inherits Rectangle {
+    in property <image> icon;
+    in property <string> title;
+    in property <string> body;
+    min-height: es.preferred-height;
+    accessible-role: text;
+    accessible-label: title + ". " + body;
+    es := HorizontalLayout {
+        padding: 16px;
+        spacing: 14px;
+        VerticalLayout { alignment: start; padding-top: 1px; Icon { source: root.icon; tint: Theme.muted; } }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.title; color: Theme.text; font-weight: 600; font-size: Theme.body-size; wrap: word-wrap; }
+            if root.body != "": Text { text: root.body; color: Theme.text-2; font-size: Theme.small-size; wrap: word-wrap; }
+        }
+    }
+}
+
+// A form row: label on the left, control on the right.
+component Field inherits HorizontalLayout {
+    in property <string> label;
+    in property <length> label-width: 84px;
+    spacing: 12px;
+    Text { text: root.label; color: Theme.text-2; width: root.label-width; vertical-alignment: center; font-size: Theme.body-size; }
+    @children
+}
+
+// ---------- Home dashboard pieces ----------
+
+// Small lit drawing of a device for the Home cards; a, b, c are live LED colours.
+component MiniDevice inherits Rectangle {
+    in property <string> kind;
+    in property <color> a;
+    in property <color> b;
+    in property <color> c;
+    in property <bool> halo;
+    width: 108px;
+    height: 62px;
+    // Which drawing (scripts/device-art.py): a body layer drawn as-is, and LED layers
+    // that are white masks tinted with the device's live colours.
+    property <string> art:
+        kind == "Graphics card" ? "gpu" :
+        kind == "Memory" ? "ram" :
+        kind == "Fan" || kind == "Cooler" ? "fan" :
+        kind == "Keyboard" ? "keyboard" :
+        kind == "Motherboard" ? "motherboard" :
+        kind == "Mouse" ? "mouse" :
+        kind == "Headset" || kind == "Headset stand" ? "headset" : "strip";
+    // All black means the lights are off: show unlit frosted plastic, not a black hole.
+    property <bool> dark: a.red + a.green + a.blue + b.red + b.green + b.blue + c.red + c.green + c.blue < 24;
+    property <brush> led: dark ? #2a2e35 : @linear-gradient(90deg, root.a 0%, root.b 50%, root.c 100%);
+    accessible-role: none;
+    // Soft light behind the device, only while an effect animates it.
+    if halo && !dark: Rectangle {
+        x: -10px; y: -12px; width: parent.width + 20px; height: parent.height + 24px; border-radius: self.width / 2;
+        background: @radial-gradient(circle, root.b.with-alpha(0.07) 0%, root.b.with-alpha(0) 65%);
+    }
+    if art == "gpu": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/gpu.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/gpu.1.led.svg"); colorize: root.led; }
+    }
+    if art == "ram": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/ram.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/ram.1.led.svg"); colorize: root.led; }
+    }
+    if art == "fan": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/fan.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/fan.1.led.svg"); colorize: root.led; }
+    }
+    if art == "keyboard": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/keyboard.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/keyboard.1.led.svg"); colorize: root.led; }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/keyboard.2.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/keyboard.3.led.svg"); colorize: root.led; }
+    }
+    if art == "motherboard": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/motherboard.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/motherboard.1.led.svg"); colorize: root.led; }
+    }
+    if art == "mouse": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/mouse.0.led.svg"); colorize: root.led; }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/mouse.1.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/mouse.2.led.svg"); colorize: root.led; }
+    }
+    if art == "headset": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/headset.0.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/headset.1.led.svg"); colorize: root.led; }
+    }
+    if art == "strip": Rectangle {
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/strip.0.led.svg"); colorize: root.led; }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/strip.1.body.svg"); }
+        Image { width: parent.width; height: parent.height; image-fit: contain; source: @image-url("devices/strip.2.led.svg"); colorize: root.led; }
+    }
+}
+
+// One connected device: a small lit drawing, name and maker.
+component DeviceCard inherits Rectangle {
+    in property <string> name;
+    in property <string> kind;
+    in property <string> vendor;
+    in property <bool> failed;
+    // The device's live colours.
+    in property <color> a;
+    in property <color> b;
+    in property <color> c;
+    in property <bool> halo;
+    callback clicked;
+    min-height: 118px;
+    max-height: 150px;
+    vertical-stretch: 1;
+    min-width: 110px;
+    preferred-width: 150px;
+    border-radius: 10px;
+    background: ta.has-hover ? Theme.hover : Theme.raised;
+    border-width: 1px;
+    border-color: ta.has-hover ? Theme.line-strong : Theme.line;
+    animate background, border-color { duration: Theme.fast; }
+    // Small press and hover motion; Theme.fast is 0 under reduced motion.
+    transform-scale: ta.pressed ? 0.98 : 1;
+    animate transform-scale { duration: Theme.fast; easing: ease-out; }
+    drop-shadow-blur: ta.has-hover ? 10px : 0px;
+    drop-shadow-offset-y: ta.has-hover ? 3px : 0px;
+    drop-shadow-color: #00000040;
+    animate drop-shadow-blur, drop-shadow-offset-y { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: name + ", " + kind + (failed ? ", not responding" : ", connected");
+    accessible-action-default => { root.clicked(); }
+    if root.failed: Rectangle { x: parent.width - 16px; y: 12px; width: 6px; height: 6px; border-radius: 3px; background: Theme.danger; }
+    VerticalLayout {
+        padding: 6px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 3px;
+        alignment: center;
+        HorizontalLayout { alignment: center; padding-bottom: 12px; MiniDevice { kind: root.kind; a: root.a; b: root.b; c: root.c; halo: root.halo; } }
+        Text { text: root.name; color: Theme.text; font-weight: 600; font-size: 13px; horizontal-alignment: center; overflow: elide; }
+        Text { text: root.failed ? "Not responding" : root.vendor; color: root.failed ? Theme.danger : Theme.muted; font-size: 12.5px; horizontal-alignment: center; overflow: elide; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 13px;
+        border-width: fs.has-focus ? 2px : 0px; border-color: Theme.accent;
+    }
+}
+
+// Hue across, brightness down. Click or drag to pick a colour.
+component SpectrumField inherits Rectangle {
+    callback picked(color);
+    property <length> mx: -100px;
+    property <length> my: -100px;
+    border-radius: 8px;
+    clip: true;
+    background: @linear-gradient(90deg, #ff0000 0%, #ffff00 16.7%, #00ff00 33.3%, #00ffff 50%, #0000ff 66.7%, #ff00ff 83.3%, #ff0000 100%);
+    accessible-role: slider;
+    accessible-label: "Colour field: hue left to right, brightness top to bottom";
+    Rectangle { background: @linear-gradient(180deg, #00000000 0%, #00000000 30%, #000000d0 100%); }
+    function pick(x: length, y: length) {
+        root.mx = clamp(x, 0px, root.width);
+        root.my = clamp(y, 0px, root.height);
+        root.picked(hsv(root.mx / root.width * 360, 1, 1 - root.my / root.height * 0.8));
+    }
+    // Marker where the colour was picked.
+    Rectangle {
+        x: root.mx - 8px; y: root.my - 8px; width: 16px; height: 16px; border-radius: 8px;
+        border-width: 2px; border-color: #ffffff;
+        drop-shadow-blur: 3px; drop-shadow-color: #00000080;
+    }
+    TouchArea {
+        mouse-cursor: crosshair;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { root.pick(self.mouse-x, self.mouse-y); }
+        }
+        moved => { if (self.pressed) { root.pick(self.mouse-x, self.mouse-y); } }
+    }
+}
+
+// A profile in the Home profile row.
+component ProfileChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <image> icon: @image-url("icons/profiles.svg");
+    callback clicked;
+    height: 44px;
+    min-width: pc.preferred-width;
+    border-radius: 10px;
+    background: active ? Theme.accent.with-alpha(0.04) : (ta.has-hover ? Theme.hover : Theme.raised);
+    border-width: active ? 1.5px : 1px;
+    border-color: active ? Theme.accent : (ta.has-hover ? Theme.line-strong : Theme.line);
+    animate background, border-color { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    pc := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 16px;
+        spacing: 10px;
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; tint: root.active ? Theme.accent : Theme.text-2; }
+        if root.label != "": Text { text: root.label; color: Theme.text; font-size: 14px; font-weight: root.active ? 600 : 500; vertical-alignment: center; }
+        if root.active: Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px; source: @image-url("icons/check.svg"); tint: Theme.accent; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle {
+        x: -3px; y: -3px; width: parent.width + 6px; height: parent.height + 6px; border-radius: 13px;
+        border-width: fs.has-focus ? 2px : 0px; border-color: Theme.accent;
+    }
+}
+
+// Section heading inside a dashboard panel: icon + title.
+component PanelTitle inherits HorizontalLayout {
+    in property <string> text;
+    in property <image> icon;
+    // Same row height whether or not a link sits beside the title.
+    min-height: 28px;
+    Text { text: root.text; color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+    @children
+}
+
+// Quiet text link with a trailing chevron.
+component TextLink inherits Rectangle {
+    in property <string> text;
+    in property <bool> chevron: true;
+    callback clicked;
+    min-width: tl.preferred-width;
+    height: 28px;
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    tl := HorizontalLayout {
+        spacing: 2px;
+        Text { text: root.text; color: ta.has-hover ? Theme.text : Theme.text-2; font-size: 13.5px; vertical-alignment: center; }
+        if root.chevron: Icon { y: (parent.height - self.height) / 2; width: 15px; height: 15px; source: @image-url("icons/chevron.svg"); tint: ta.has-hover ? Theme.text : Theme.muted; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    Rectangle { x: -4px; y: -2px; width: parent.width + 8px; height: parent.height + 4px; border-radius: 6px; border-width: fs.has-focus ? 2px : 0px; border-color: Theme.accent; }
+}
+
+export component AppWindow inherits Window {
+    title: "Umbrella RGB";
+    icon: @image-url("../../packaging/umbrella-rgb.png");
+    min-width: 900px;
+    min-height: 600px;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    background: Theme.window;
+    default-font-size: 14px;
+
+    // ---------- state set from Rust ----------
+    // 7 = Home, shown first.
+    in-out property <int> page: 7;
+    // Effect previews, shared by Home and the Effects page.
+    // Arts are twice as wide as the tile and repeat once, so sliding them loops seamlessly.
+    property <[brush]> fx-arts: [
+        @linear-gradient(90deg, #ff3b3b 0%, #ffd23b 8%, #3bff6e 17%, #3bd5ff 25%, #6b3bff 33%, #ff3bd2 42%, #ff3b3b 50%, #ffd23b 58%, #3bff6e 67%, #3bd5ff 75%, #6b3bff 83%, #ff3bd2 92%, #ff3b3b 100%),
+        @linear-gradient(90deg, #ff4d4d 0%, #ffb84d 12%, #4dff88 25%, #4d7bff 37%, #ff4d4d 50%, #ffb84d 62%, #4dff88 75%, #4d7bff 87%, #ff4d4d 100%),
+        @radial-gradient(circle, #ff6b6b 0%, #ff3b5b 30%, #4a0b1c 70%, #12040a 100%),
+        @linear-gradient(90deg, #0b1d4a 0%, #2dd4c8 12%, #e0fffb 18%, #2dd4c8 25%, #0b1d4a 37%, #0b1d4a 50%, #2dd4c8 62%, #e0fffb 68%, #2dd4c8 75%, #0b1d4a 87%, #0b1d4a 100%),
+        @radial-gradient(circle, #1a2a55 0%, #0a1230 100%),
+        @linear-gradient(90deg, #ff6a3d 0%, #c13dff 25%, #ff6a3d 50%, #c13dff 75%, #ff6a3d 100%),
+        @linear-gradient(180deg, #060a22 0%, #1d2a6b 100%),
+        @linear-gradient(90deg, #00000000 0%, #2dd4c830 30%, #9ff5ee 48%, #ffffff 50%, #00000000 50.5%, #00000000 50.5%, #2dd4c830 80%, #9ff5ee 98%, #ffffff 100%),
+    ];
+    property <[string]> fx-anims: ["slide", "slide", "breathe", "slide", "ripple", "slide", "stars", "slide"];
+    property <[string]> fx-hints: [
+        "A moving rainbow.", "All lights fade through every colour together.", "Fades your colour in and out.",
+        "Bands of your colours sweep across.", "Rings spread out from the centre.", "A smooth blend between your colours.",
+        "Random twinkling points.", "A bright head with a fading tail.",
+    ];
+    // Effect speed, shared by Home and the Effects page.
+    in-out property <float> fx-speed: 50;
+    in property <[DeviceItem]> devices;
+    in-out property <int> current-device: 0;
+    in property <[LedItem]> leds;
+    in property <int> focused-led: -1;
+    in property <string> device-kind;
+    in property <float> device-aspect: 1.4;
+    in property <float> led-spacing: 1;
+    in property <string> device-info;
+    // Device name without the vendor prefix (the vendor is in device-info).
+    in property <string> device-title;
+    // Live colours per device (start/middle/end), for the Home cards.
+    in property <[GlowItem]> device-glow;
+    in property <[string]> modes;
+    in-out property <int> current-mode;
+    in property <bool> mode-has-speed;
+    in property <bool> mode-has-brightness;
+    in property <bool> mode-has-colors;
+    in property <bool> mode-has-direction;
+    in property <bool> can-save;
+    in-out property <float> speed: 50;
+    in-out property <float> brightness: 100;
+    in-out property <float> global-brightness: 100;
+    in property <bool> all-off;
+    in property <[string]> profiles;
+    in-out property <int> current-profile: -1;
+    in property <[PresetItem]> presets;
+    in property <color> current-color: #ffffff;
+    in property <string> hex: "#FFFFFF";
+    in property <int> red: 255;
+    in property <int> green: 255;
+    in property <int> blue: 255;
+    in property <image> wheel;
+    in property <[color]> recent;
+    in property <[color]> swatches;
+    in property <int> selected-count;
+    in property <string> status;
+    in property <string> notes;
+    in property <bool> effect-running;
+    in property <string> effect-name;
+    in property <string> reactive-status;
+    // Running reactive mode (empty when none) and its live input level 0..1.
+    in property <string> reactive-name;
+    in property <float> reactive-level;
+    in property <bool> setup-needed;
+    in property <string> setup-details;
+    in property <string> setup-hints;
+    in property <bool> setup-installed;
+    in-out property <int> tour-step: 0;
+    in property <string> tool-text;
+    in property <[string]> sensors;
+    in property <[RuleItem]> process-rules;
+    in property <[RuleItem]> schedule-rules;
+    in-out property <bool> start-on-login;
+    in-out property <bool> openrgb-enabled;
+    in-out property <string> openrgb-host;
+    in-out property <int> openrgb-port;
+    in-out property <bool> ram-enabled;
+    in-out property <int> fps: 30;
+    in-out property <bool> restore-on-start;
+    in-out property <bool> minimize-to-tray;
+    in-out property <bool> sound-effects: true;
+    in property <string> config-dir;
+    in property <bool> mock;
+
+    // ---------- callbacks into Rust ----------
+    callback select-device(int);
+    callback led-pressed(int, bool);
+    callback rect-selected(float, float, float, float, bool);
+    callback select-all-leds();
+    callback clear-selection();
+    callback focus-moved(int);
+    callback mode-changed(int);
+    callback speed-changed(float);
+    callback brightness-changed(float);
+    callback global-brightness-changed(float);
+    callback toggle-all-off();
+    callback wheel-pressed(float, float);
+    callback wheel-dragged(float, float);
+    callback wheel-released();
+    callback hex-entered(string);
+    callback rgb-entered(int, int, int);
+    callback eyedropper();
+    callback use-color(color);
+    // Home: one colour on every device.
+    callback home-color(color);
+    callback home-hex-entered(string);
+    // Home: an effect on every device, ignoring ticked devices.
+    callback home-effect(string, float);
+    callback save-swatch();
+    callback save-to-device();
+    // Fans and LEDs of a multi-slot controller.
+    in property <[SlotItem]> slots;
+    callback find-fans();
+    callback slot-role(int, int, string);
+    // LED finder.
+    in-out property <bool> finder-open;
+    in property <int> finder-step;
+    in property <int> finder-total;
+    in property <int> finder-found;
+    in property <bool> finder-credited;
+    callback finder-yes();
+    callback finder-cancel();
+    callback group-selected-devices();
+    callback profile-selected(int);
+    callback save-profile(string);
+    callback rename-profile(string);
+    callback delete-profile();
+    callback apply-preset(int);
+    callback rename-preset(int, string);
+    callback duplicate-preset(int);
+    callback delete-preset(int);
+    callback save-preset(string);
+    callback start-effect(string, float, string, bool);
+    callback stop-effect();
+    callback start-audio(string);
+    callback start-screen(string);
+    callback start-temperature(string, float, float);
+    callback stop-reactive();
+    callback run-setup();
+    callback undo-setup();
+    callback dismiss-setup();
+    callback tour-next();
+    callback toggle-theme();
+    callback settings-changed();
+    callback rescan();
+    callback tool(string);
+    callback copy-tool-text();
+    callback add-process-rule(string, string);
+    callback remove-process-rule(int);
+    callback add-schedule-rule(string, string);
+    callback remove-schedule-rule(int);
+    callback export-settings();
+    callback import-settings();
+
+    init => {
+        Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
+    }
+    // Rust sets Theme.dark after init (saved setting), so keep the std widgets in step.
+    property <bool> dark-mode: Theme.dark;
+    changed dark-mode => {
+        Palette.color-scheme = self.dark-mode ? ColorScheme.dark : ColorScheme.light;
+    }
+
+    property <int> fx-kind: 0;
+    property <[string]> fx-kinds: ["Rainbow", "Spectrum cycle", "Breathing", "Wave", "Ripple", "Gradient", "Starfield", "Comet"];
+    property <[string]> fx-dirs: ["Left to right", "Right to left", "Top to bottom", "Bottom to top", "Centre outwards", "Edges inwards"];
+
+
+    // Narrow windows (or large display scaling) get an icon-only sidebar.
+    property <bool> narrow: root.width < 1180px;
+    // Drives the effect previews; only ticks while the Effects page is open.
+    property <float> phase;
+    // Tooltips appear after a short hover so they don't cover controls while you work.
+    Timer {
+        interval: 550ms;
+        running: Tooltip.pending != "" && Tooltip.text != Tooltip.pending;
+        triggered => { Tooltip.text = Tooltip.pending; }
+    }
+    Timer {
+        // Only the selected effect's tile animates, at 15 fps, to keep redraws small and cheap.
+        interval: 66ms;
+        running: (root.page == 2 || root.page == 7) && !Theme.reduce-motion;
+        triggered => { root.phase = mod(root.phase + 0.0165, 1); }
+    }
+
+    // Positioned explicitly so the window's size doesn't feed back into `narrow`.
+    VerticalLayout {
+        x: 0;
+        y: 0;
+        width: root.width;
+        height: root.height;
+        HorizontalLayout {
+            // ===================== navigation =====================
+            Rectangle {
+                width: root.narrow ? 68px : 228px;
+                background: Theme.panel;
+                animate width { duration: Theme.medium; easing: ease-out; }
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                VerticalLayout {
+                    padding: 12px;
+                    padding-top: 14px;
+                    spacing: 4px;
+                    // Brand
+                    HorizontalLayout {
+                        height: 44px;
+                        padding-left: root.narrow ? 0px : 10px;
+                        spacing: 10px;
+                        alignment: root.narrow ? center : start;
+                        Image { y: (parent.height - self.height) / 2; width: 30px; height: 30px; source: Theme.dark ? @image-url("icons/logo.svg") : @image-url("icons/logo-light.svg"); accessible-role: none; }
+                        if !root.narrow: HorizontalLayout { spacing: 5px; accessible-role: text; accessible-label: "Umbrella RGB";
+                            Text { text: "Umbrella"; color: Theme.text; font-size: 16px; font-weight: 650; letter-spacing: -0.2px; vertical-alignment: center; accessible-role: none; }
+                            Text { text: "RGB"; color: Theme.muted; font-size: 16px; font-weight: 650; letter-spacing: -0.2px; vertical-alignment: center; accessible-role: none; } }
+                    }
+                    Rectangle { height: 14px; }
+                    Tip { tip: root.narrow ? "Home" : ""; NavButton { compact: root.narrow; label: "Home"; icon: @image-url("icons/home.svg"); active: page == 7; clicked => { page = 7; } } }
+                    Rectangle { height: 10px; }
+                    if !root.narrow: HorizontalLayout { padding-left: 14px; Label { text: "LIGHTS"; height: 24px; vertical-alignment: center; } }
+                    Tip { tip: root.narrow ? "Devices" : ""; NavButton { compact: root.narrow; label: "Devices"; icon: @image-url("icons/lighting.svg"); active: page == 0; clicked => { page = 0; } } }
+                    Tip { tip: root.narrow ? "Presets" : ""; NavButton { compact: root.narrow; label: "Presets"; icon: @image-url("icons/presets.svg"); active: page == 1; clicked => { page = 1; } } }
+                    Tip { tip: root.narrow ? "Effects" : ""; NavButton { compact: root.narrow; label: "Effects"; icon: @image-url("icons/effects.svg"); active: page == 2; clicked => { page = 2; } } }
+                    Tip { tip: root.narrow ? "Reactive" : ""; NavButton { compact: root.narrow; label: "Reactive"; icon: @image-url("icons/reactive.svg"); active: page == 3; clicked => { page = 3; } } }
+                    Rectangle { height: 12px; }
+                    if !root.narrow: HorizontalLayout { padding-left: 14px; Label { text: "SYSTEM"; height: 24px; vertical-alignment: center; } }
+                    if root.narrow: Rectangle { height: 1px; background: Theme.line; }
+                    Tip { tip: root.narrow ? "Profiles & automation" : ""; NavButton { compact: root.narrow; label: "Profiles & automation"; icon: @image-url("icons/profiles.svg"); active: page == 4; clicked => { page = 4; } } }
+                    Tip { tip: root.narrow ? "Settings" : ""; NavButton { compact: root.narrow; label: "Settings"; icon: @image-url("icons/settings.svg"); active: page == 5; clicked => { page = 5; } } }
+                    Tip { tip: root.narrow ? "Tools" : ""; NavButton { compact: root.narrow; label: "Tools"; icon: @image-url("icons/tools.svg"); active: page == 6; clicked => { page = 6; } } }
+                    Rectangle { vertical-stretch: 1; }
+                    // Status block: what's running and how many devices answer.
+                    if !root.narrow && page != 7: Rectangle {
+                        height: sb.preferred-height;
+                        Rectangle { y: 0; height: 1px; background: Theme.line; }
+                        sb := VerticalLayout {
+                            padding: 14px;
+                            padding-top: 16px;
+                            spacing: 10px;
+                            if effect-running && reactive-name == "": StatusPill { text: "Running: " + effect-name; tone: Theme.accent; strong: true; }
+                            if !effect-running && reactive-name == "": StatusPill { text: "Idle"; tone: Theme.muted; }
+                            if reactive-name != "": VerticalLayout {
+                                spacing: 6px;
+                                Tip { tip: "Reactive lighting is on. The bar shows the live input level."; StatusPill { text: "Reactive: " + reactive-name; tone: Theme.accent; strong: true; } }
+                                Rectangle {
+                                    height: 4px;
+                                    border-radius: 2px;
+                                    background: Theme.line;
+                                    accessible-role: progress-indicator;
+                                    accessible-label: "Reactive input level";
+                                    accessible-value: round(reactive-level * 100) + "%";
+                                    Rectangle {
+                                        x: 0;
+                                        width: parent.width * clamp(reactive-level, 0, 1);
+                                        border-radius: 2px;
+                                        background: Theme.accent;
+                                        animate width { duration: Theme.fast; }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 10px;
+                                VerticalLayout {
+                                    alignment: start;
+                                    padding-top: 5px;
+                                    Rectangle { width: 8px; height: 8px; border-radius: 4px; background: devices.length > 0 ? Theme.ok : Theme.muted; }
+                                }
+                                Text { text: status; color: Theme.text-2; wrap: word-wrap; font-size: Theme.small-size; horizontal-stretch: 1; accessible-role: text; }
+                            }
+                        }
+                    }
+                    if root.narrow: Tip {
+                        tip: (effect-running ? "Running: " + effect-name + ". " : "") + status;
+                        Rectangle {
+                            height: 44px;
+                            border-radius: 10px;
+                            background: Theme.card;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            accessible-role: text;
+                            accessible-label: (effect-running ? "Running: " + effect-name + ". " : "") + status;
+                            Rectangle {
+                                width: 10px; height: 10px; border-radius: 5px;
+                                background: effect-running ? Theme.accent : (devices.length > 0 ? Theme.ok : Theme.muted);
+                            }
+                        }
+                    }
+                }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                // ===================== top bar =====================
+                Rectangle {
+                    height: 60px;
+                    background: Theme.window;
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                        padding-left: 18px;
+                        padding-right: 16px;
+                        padding-top: 12px;
+                        padding-bottom: 12px;
+                        spacing: 14px;
+                        if mock: VerticalLayout {
+                            alignment: center;
+                            Tip {
+                                tip: "Started with --mock: these are pretend devices, nothing touches your hardware.";
+                                StatusPill { text: "Virtual devices"; tone: Theme.muted; }
+                            }
+                        }
+                        // On Home the controls live on the page; the bar just summarises.
+                        if page == 7: Text {
+                            text: devices.length + (devices.length == 1 ? " device" : " devices") + "  ·  " + (effect-running ? effect-name : reactive-name != "" ? "Reactive: " + reactive-name : "Static colours") + (profiles.length > 0 && current-profile >= 0 ? "  ·  " + profiles[current-profile] : "");
+                            color: Theme.text-2;
+                            font-size: 13.5px;
+                            vertical-alignment: center;
+                        }
+                        Rectangle { horizontal-stretch: 1; }
+                        if profiles.length > 0 && page != 7: Tip {
+                            tip: "Profile: a saved look for every device. Pick one to switch instantly.";
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Icon { y: (parent.height - self.height) / 2; source: @image-url("icons/profiles.svg"); }
+                                ComboBox {
+                                    width: 200px;
+                                    model: profiles;
+                                    // Picking an item overwrites current-index and drops a plain binding,
+                                    // so follow profile changes from the tray, D-Bus or automation explicitly.
+                                    property <int> want: max(0, current-profile);
+                                    current-index: want;
+                                    changed want => { self.current-index = self.want; }
+                                    accessible-label: "Profile";
+                                    selected => { root.profile-selected(self.current-index); }
+                                }
+                            }
+                        }
+                        if profiles.length == 0 && page != 7: VerticalLayout {
+                            alignment: center;
+                            Tip {
+                                tip: "No profiles yet. A profile saves the look of every device; open Profiles to save your first one.";
+                                AButton {
+                                    kind: "ghost";
+                                    compact: true;
+                                    has-icon: true;
+                                    icon: @image-url("icons/plus.svg");
+                                    text: "New profile";
+                                    clicked => { root.page = 4; }
+                                }
+                            }
+                        }
+                        if page != 7: Rectangle { width: 1px; background: Theme.line; }
+                        if page != 7: Tip {
+                            tip: "Overall brightness of all your lights.";
+                            HorizontalLayout {
+                                spacing: 10px;
+                                Icon { y: (parent.height - self.height) / 2; source: @image-url("icons/sun.svg"); }
+                                ASlider {
+                                    y: (parent.height - self.height) / 2;
+                                    width: 140px;
+                                    value <=> global-brightness;
+                                    label: "Global brightness";
+                                    released(v) => { root.global-brightness-changed(v); }
+                                }
+                                Text { text: round(global-brightness) + "%"; color: Theme.text-2; vertical-alignment: center; width: 40px; horizontal-alignment: right; font-size: Theme.small-size; }
+                            }
+                        }
+                        Tip {
+                            tip: all-off ? "Turn every light back on." : "Turn every light off at once.";
+                            AButton {
+                                text: all-off ? "Lights on" : "All off";
+                                has-icon: true;
+                                icon: @image-url("icons/power.svg");
+                                kind: all-off ? "primary" : "secondary";
+                                clicked => { root.toggle-all-off(); }
+                            }
+                        }
+                        Tip {
+                            tip: Theme.dark ? "Switch to the light theme." : "Switch to the dark theme.";
+                            IconButton {
+                                y: (parent.height - self.height) / 2;
+                                icon: Theme.dark ? @image-url("icons/sun.svg") : @image-url("icons/moon.svg");
+                                label: "Toggle light or dark theme";
+                                clicked => {
+                                    Theme.dark = !Theme.dark;
+                                    Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
+                                    root.toggle-theme();
+                                }
+                            }
+                        }
+                    }
+                }
+                // ===================== pages =====================
+                Rectangle {
+                    horizontal-stretch: 1;
+                    background: Theme.window;
+                    // ---------- Home ----------
+                    if page == 7: PageFade { hsv := ScrollView {
+                        VerticalLayout {
+                            padding: 24px;
+                            spacing: 16px;
+                            min-height: hsv.visible-height;
+                            HorizontalLayout {
+                                spacing: 16px;
+                                vertical-stretch: 1;
+                                // Left column: devices, effects
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 16px;
+                                    Card {
+                                        fill: true;
+                                        vertical-stretch: 1;
+                                        HorizontalLayout {
+                                            vertical-stretch: 0;
+                                            PanelTitle { text: "Devices"; }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            TextLink { text: "All devices"; clicked => { root.page = 0; } }
+                                        }
+                                        if devices.length == 0: EmptyState { icon: @image-url("icons/search.svg"); title: "No lighting devices found"; body: "Run the setup from Settings, then rescan from Tools."; }
+                                        if devices.length > 0: GridLayout {
+                                            spacing: 10px;
+                                            vertical-stretch: 1;
+                                            for d[i] in devices: Tip {
+                                                col: mod(i, 4);
+                                                row: floor(i / 4);
+                                                tip: d.name + (d.error != "" ? "\n" + d.error : "");
+                                                DeviceCard {
+                                                    horizontal-stretch: 1;
+                                                    name: d.short;
+                                                    kind: d.kind;
+                                                    vendor: d.vendor;
+                                                    failed: d.error != "";
+                                                    halo: effect-running && !all-off;
+                                                    a: i < device-glow.length ? device-glow[i].a : #000000;
+                                                    b: i < device-glow.length ? device-glow[i].b : #000000;
+                                                    c: i < device-glow.length ? device-glow[i].c : #000000;
+                                                    clicked => { root.select-device(i); root.page = 0; }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Card {
+                                        vertical-stretch: 0;
+                                        HorizontalLayout {
+                                            spacing: 16px;
+                                            PanelTitle { text: "Effects"; }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            TextLink { y: (parent.height - self.height) / 2; text: "All effects"; clicked => { root.page = 2; } }
+                                        }
+                                        GridLayout {
+                                            spacing: 10px;
+                                            for k[i] in fx-kinds: Tip {
+                                                col: mod(i, 4);
+                                                row: floor(i / 4);
+                                                tip: effect-running && effect-name == k ? "Running. Click to stop it." : fx-hints[i];
+                                                Tile {
+                                                    small: true;
+                                                    horizontal-stretch: 1;
+                                                    label: k;
+                                                    hint: fx-hints[i];
+                                                    art: fx-arts[i];
+                                                    anim: fx-anims[i];
+                                                    active: effect-running && effect-name == k;
+                                                    phase: effect-running && effect-name == k ? root.phase : 0.3;
+                                                    clicked => { if (self.active) { root.stop-effect(); } else { root.home-effect(k, root.fx-speed); } }
+                                                }
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 14px;
+                                            // Quieter while nothing runs; it sets the speed for the next effect.
+                                            opacity: effect-running ? 1 : 0.45;
+                                            Text { text: "Speed"; color: Theme.text-2; vertical-alignment: center; width: 52px; }
+                                            ASlider {
+                                                y: (parent.height - self.height) / 2;
+                                                value <=> root.fx-speed;
+                                                label: "Effect speed";
+                                                released(v) => { if (effect-running && effect-name != "reactive lighting") { root.home-effect(effect-name, v); } }
+                                            }
+                                            Text { text: !effect-running ? "Pick an effect" : root.fx-speed < 34 ? "Slow" : root.fx-speed < 67 ? "Medium" : "Fast"; color: Theme.text-2; vertical-alignment: center; min-width: 56px; horizontal-alignment: right; }
+                                        }
+                                    }
+                                }
+                                // Right column: colour, brightness, profiles
+                                VerticalLayout {
+                                    width: 336px;
+                                    spacing: 16px;
+                                    Card {
+                                        fill: true;
+                                        vertical-stretch: 1;
+                                        HorizontalLayout {
+                                            spacing: 10px;
+                                            vertical-stretch: 0;
+                                            PanelTitle { text: "Colour"; }
+                                        }
+                                        Rectangle {
+                                            min-height: 100px;
+                                            vertical-stretch: 1;
+                                            if !effect-running: SpectrumField { picked(c) => { root.home-color(c); } }
+                                            // While an effect owns the colours, say so and offer the way out.
+                                            if effect-running: Rectangle {
+                                                border-radius: 8px;
+                                                background: Theme.raised;
+                                                border-width: 1px;
+                                                border-color: Theme.line;
+                                                VerticalLayout {
+                                                    alignment: center;
+                                                    spacing: 6px;
+                                                    padding: 16px;
+                                                    padding-top: 28px;
+                                                    // What every device is showing right now.
+                                                    HorizontalLayout {
+                                                        alignment: center;
+                                                        spacing: 3px;
+                                                        padding-bottom: 2px;
+                                                        accessible-role: none;
+                                                        for g[i] in device-glow: Tip { tip: i < devices.length ? devices[i].short : ""; Rectangle { width: 18px; height: 18px; border-radius: 3px; background: g.b; border-width: 1px; border-color: #00000059; } }
+                                                    }
+                                                    Text { text: "Each device now"; color: Theme.muted; font-size: 12px; horizontal-alignment: center; }
+                                                    Rectangle { height: 6px; }
+                                                    Text { text: effect-name + " is running"; color: Theme.text; font-weight: 600; horizontal-alignment: center; }
+                                                    Text { text: "Stop it to pick a colour."; color: Theme.text-2; font-size: 13px; horizontal-alignment: center; }
+                                                    HorizontalLayout { alignment: center; padding-top: 8px;
+                                                        AButton { kind: "secondary"; has-icon: true; icon: @image-url("icons/stop.svg"); text: "Stop " + effect-name; clicked => { root.stop-effect(); } } }
+                                                }
+                                            }
+                                        }
+                                        // Hidden while an effect runs; the panel above stretches into the space.
+                                        if !effect-running: HorizontalLayout {
+                                            spacing: 8px;
+                                            vertical-stretch: 0;
+                                            Rectangle {
+                                                width: 36px; height: 36px; border-radius: 9px; background: current-color;
+                                                border-width: 1px; border-color: #80808070;
+                                                accessible-role: image; accessible-label: "Current colour " + hex;
+                                            }
+                                            Tip {
+                                                horizontal-stretch: 1;
+                                                tip: "Type a colour as #RRGGBB and press Enter to set every light.";
+                                                LineEdit {
+                                                    // Typing replaces `text`, which drops a plain binding to hex.
+                                                    property <string> src: hex;
+                                                    changed src => { self.text = self.src; }
+                                                    text: hex;
+                                                    accessible-label: "Hex colour for every light";
+                                                    accepted(t) => { root.home-hex-entered(t); }
+                                                }
+                                            }
+                                        }
+                                        if !effect-running: HorizontalLayout {
+                                            spacing: 10px;
+                                            alignment: space-between;
+                                            vertical-stretch: 0;
+                                            for c[i] in swatches: VerticalLayout { alignment: center; Swatch { width: 24px; height: 24px; value: effect-running ? Theme.muted : c; label: "Saved colour " + (i + 1); active: !effect-running && c == current-color; clicked => { if (!effect-running) { root.home-color(c); } } } }
+                                        }
+                                    }
+                                    Card {
+                                        vertical-stretch: 0;
+                                        HorizontalLayout {
+                                            PanelTitle { text: "Brightness"; }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Text { text: round(global-brightness) + "%"; color: Theme.text-2; font-size: 14px; vertical-alignment: center; }
+                                        }
+                                        ASlider { value <=> global-brightness; label: "Brightness of every light"; released(v) => { root.global-brightness-changed(v); } }
+                                    }
+                                    Card {
+                                        vertical-stretch: 0;
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            PanelTitle { text: "Profiles"; }
+                                            Rectangle { horizontal-stretch: 1; }
+                                            Tip { tip: "Import settings, presets and profiles from umbrella-rgb-settings.toml in your home folder."; TextLink { text: "Import"; chevron: false; clicked => { root.import-settings(); } } }
+                                            Rectangle { width: 8px; }
+                                            Tip { tip: "Export settings, presets and profiles to umbrella-rgb-settings.toml in your home folder."; TextLink { text: "Export"; chevron: false; clicked => { root.export-settings(); } } }
+                                        }
+                                        for p[i] in profiles: ProfileChip { label: p; active: i == current-profile; clicked => { root.profile-selected(i); } }
+                                        Tip { tip: "Save the current look as a profile."; ProfileChip { label: profiles.length == 0 ? "Save your first profile" : "New profile"; icon: @image-url("icons/plus.svg"); clicked => { root.page = 4; } } }
+                                    }
+                                }
+                            }
+                        }
+                    } }
+
+                    // ---------- Devices ----------
+                    if page == 0: PageFade { HorizontalLayout {
+                        padding: 20px;
+                        spacing: 16px;
+                        // device list
+                        Card {
+                            title: "Devices";
+                            width: 292px;
+                            fill: true;
+                            ScrollView {
+                                vertical-stretch: 1;
+                                min-height: 120px;
+                                VerticalLayout {
+                                    spacing: 4px;
+                                    alignment: start;
+                                    padding-right: 12px;
+                                    for d[i] in devices: Rectangle {
+                                        property <bool> current: i == current-device;
+                                        height: max(60px, dl.preferred-height);
+                                        border-radius: 6px;
+                                        // "Viewing" state: raised row with an accent bar; ticking is the checkbox.
+                                        background: current ? Theme.accent.with-alpha(0.09) : (dta.has-hover ? Theme.hover : transparent);
+                                        border-width: 1px;
+                                        border-color: current ? Theme.accent.with-alpha(0.35) : transparent;
+                                        animate background, border-color { duration: Theme.fast; }
+                                        accessible-role: list-item;
+                                        accessible-label: d.name + ", " + d.kind + (d.error != "" ? ", error: " + d.error : "");
+                                        accessible-checked: current;
+                                        accessible-action-default => { root.select-device(i); }
+                                        dta := TouchArea { mouse-cursor: pointer; clicked => { root.select-device(i); } }
+                                        // Accent bar on the selected row.
+                                        Rectangle {
+                                            x: 0; y: 12px; width: 3px; height: parent.height - 24px; border-radius: 2px;
+                                            background: current ? Theme.accent : transparent;
+                                        }
+                                        dl := HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 6px;
+                                            padding-top: 8px;
+                                            padding-bottom: 8px;
+                                            spacing: 9px;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Tip {
+                                                    tip: "Include in the group of devices that change together.";
+                                                    ACheck {
+                                                        checked: d.grouped;
+                                                        label: "Include " + d.name + " in group";
+                                                        toggled => { root.select-device(-(i + 1)); }
+                                                    }
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Rectangle {
+                                                    width: 30px; height: 30px; border-radius: 6px;
+                                                    background: current ? Theme.accent.with-alpha(0.16) : transparent;
+                                                    DeviceIcon { kind: d.kind; tint: current ? Theme.accent : Theme.text-2; }
+                                                }
+                                            }
+                                            VerticalLayout {
+                                                alignment: center;
+                                                spacing: 2px;
+                                                horizontal-stretch: 1;
+                                                // At most two lines; the full name is in the heading and the tooltip.
+                                                Rectangle {
+                                                    height: min(nm.preferred-height, 38px);
+                                                    nm := Text { width: parent.width; height: parent.height; text: d.short; color: Theme.text; wrap: word-wrap; overflow: elide; font-weight: 600; font-size: Theme.body-size; }
+                                                }
+                                                Text {
+                                                    text: d.error != "" ? d.error : (d.kind == "Graphics card" ? "GPU" : d.kind) + " · " + d.vendor;
+                                                    color: d.error != "" ? Theme.danger : Theme.muted;
+                                                    wrap: word-wrap;
+                                                    font-size: Theme.small-size;
+                                                }
+                                            }
+                                        }
+                                    }
+                                    if devices.length == 0: EmptyState {
+                                        icon: @image-url("icons/search.svg");
+                                        title: "No lighting devices yet";
+                                        body: "If you just ran the setup, press Rescan devices in Tools.";
+                                    }
+                                }
+                            }
+                            Tip {
+                                tip: "Tick devices above, then press this to give them all the look of the selected device.";
+                                AButton { text: "Apply to ticked devices"; clicked => { root.group-selected-devices(); } }
+                            }
+                        }
+                        // picture
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 14px;
+                            min-width: 280px;
+                            VerticalLayout {
+                                spacing: 4px;
+                                Tip {
+                                    tip: devices.length > 0 ? devices[current-device].name + "\n" + device-info : "";
+                                    VerticalLayout {
+                                        spacing: 4px;
+                                        Text { text: devices.length > 0 ? device-title : "No device"; font-size: 22px; font-weight: 600; color: Theme.text; wrap: word-wrap; }
+                                        Text { text: device-info; color: Theme.text-2; font-size: Theme.small-size; wrap: word-wrap; }
+                                    }
+                                }
+                            }
+                            DevicePicture {
+                                vertical-stretch: 1;
+                                kind: device-kind;
+                                aspect: device-aspect;
+                                spacing: led-spacing;
+                                leds: leds;
+                                focused-led: focused-led;
+                                led-pressed(i, add) => { root.led-pressed(i, add); }
+                                rect-selected(a, b, c, d, add) => { root.rect-selected(a, b, c, d, add); }
+                                select-all => { root.select-all-leds(); }
+                                focus-moved(d) => { root.focus-moved(d); }
+                            }
+                            // Selection bar.
+                            Rectangle {
+                                border-radius: 8px;
+                                background: Theme.card;
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                height: max(52px, selb.preferred-height);
+                                selb := HorizontalLayout {
+                                    padding: 8px;
+                                    padding-left: 14px;
+                                    spacing: 8px;
+                                    if selected-count > 0: VerticalLayout {
+                                        alignment: center;
+                                        StatusPill { text: selected-count + (selected-count == 1 ? " LED selected" : " LEDs selected"); tone: Theme.accent; strong: true; }
+                                    }
+                                    Tip { horizontal-stretch: 1; tip: "With no LEDs picked, colours go to the whole device. Shift or Ctrl adds to the selection."; Text {
+                                        text: selected-count == 0 ? "Click or drag to pick LEDs" : "Shift or Ctrl adds more";
+                                        color: Theme.text-2;
+                                        vertical-alignment: center;
+                                        horizontal-stretch: 1;
+                                        wrap: word-wrap;
+                                        font-size: Theme.small-size;
+                                    } }
+                                    VerticalLayout { alignment: center; Tip { tip: "Select every LED (Ctrl+A)."; AButton { compact: true; text: "Select all"; clicked => { root.select-all-leds(); } } } }
+                                    VerticalLayout { alignment: center; Tip { tip: "Clear the selection."; AButton { compact: true; kind: "ghost"; text: "Clear"; enabled: selected-count > 0; clicked => { root.clear-selection(); } } } }
+                                }
+                            }
+                        }
+                        // controls: full height normally; hugs its content while an effect runs.
+                        VerticalLayout {
+                        width: 312px;
+                        alignment: stretch;
+                        // While an effect runs the card shows only what still applies, and hugs it.
+                        if effect-running: Rectangle {
+                            background: Theme.card;
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            vertical-stretch: 1;
+                            evl := VerticalLayout {
+                                padding: 18px;
+                                spacing: 14px;
+                                alignment: start;
+                                Text { text: "Lighting"; font-size: Theme.heading-size; font-weight: 650; color: Theme.text; }
+                                    Rectangle {
+                                        height: fxn.preferred-height;
+                                        accessible-role: text;
+                                        accessible-label: effect-name + " is controlling your lights. Stop it to set colours here.";
+                                        fxn := VerticalLayout {
+                                            padding: 0px;
+                                            spacing: 8px;
+                                            Text { text: effect-name + " is controlling your lights"; color: Theme.text; font-weight: 600; wrap: word-wrap; }
+                                            // Rainbow-strip preview of what's playing.
+                                            Rectangle {
+                                                height: 8px; border-radius: 4px;
+                                                background: @linear-gradient(90deg, #ff3b3b 0%, #ffd23b 20%, #3bff6e 40%, #3bd5ff 60%, #6b3bff 80%, #ff3bd2 100%);
+                                                opacity: 0.85;
+                                            }
+                                            HorizontalLayout {
+                                                alignment: start;
+                                                spacing: 8px;
+                                                AButton { compact: true; kind: "accent"; text: "Stop effect"; has-icon: true; icon: @image-url("icons/stop.svg"); clicked => { root.stop-effect(); } }
+                                                AButton { compact: true; kind: "ghost"; text: "Change effect"; clicked => { root.page = 2; } }
+                                            }
+                                        }
+                                    }
+                                if mode-has-brightness: Tip {
+                                    tip: "Brightness of this device.";
+                                    Field {
+                                        label: "Brightness";
+                                        label-width: 76px;
+                                        ASlider { y: (parent.height - self.height) / 2; value <=> brightness; label: "Device brightness"; released(v) => { root.brightness-changed(v); } }
+                                        Text { text: round(brightness); color: Theme.muted; width: 28px; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.small-size; }
+                                    }
+                                }
+                                if !mode-has-brightness: Tip {
+                                    tip: "Brightness is fixed for this device or mode.";
+                                    Field {
+                                        label: "Brightness";
+                                        label-width: 76px;
+                                        ASlider { y: (parent.height - self.height) / 2; enabled: false; value: 100; label: "Device brightness (fixed)"; }
+                                        Text { text: "Fixed"; color: Theme.muted; width: 40px; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.small-size; }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.line; }
+                                // Plain row, not another box inside the card.
+                                Rectangle {
+                                    height: kl.preferred-height;
+                                    kl := HorizontalLayout {
+                                        padding-top: 4px;
+                                        spacing: 12px;
+                                        VerticalLayout {
+                                            spacing: 8px;
+                                            Text { text: "Keep this look"; color: Theme.text; font-weight: 600; }
+                                            Text { text: "Profiles save running effects too."; color: Theme.text-2; font-size: Theme.small-size; wrap: word-wrap; }
+                                            HorizontalLayout { alignment: start; AButton { compact: true; text: "Save as a profile"; clicked => { root.page = 4; } } }
+                                        }
+                                    }
+                                }
+                                // Quiet placeholder where the colour controls normally sit.
+                                Rectangle {
+                                    height: 180px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 10px;
+                                        HorizontalLayout { alignment: center; DeviceIcon { width: 48px; height: 48px; kind: device-kind; tint: Theme.line-strong; } }
+                                        Text { text: "Colours return when the effect stops."; color: Theme.muted; font-size: Theme.small-size; horizontal-alignment: center; wrap: word-wrap; }
+                                    }
+                                }
+                            }
+                        }
+                        if !effect-running: Rectangle {
+                            width: 312px;
+                            vertical-stretch: 1;
+                            background: Theme.card;
+                            border-radius: 10px;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            csv := ScrollView {
+                                cvl := VerticalLayout {
+                                    width: csv.visible-width;
+                                    padding: 18px;
+                                    padding-right: 20px;
+                                    spacing: 12px;
+                                    alignment: start;
+                                    Text { text: "Lighting"; font-size: Theme.heading-size; font-weight: 650; color: Theme.text; }
+                                    if !effect-running: Label { text: "MODE"; }
+                                    if !effect-running: Tip {
+                                        tip: "How the device lights up. Static keeps one colour; others animate in the device itself.";
+                                        ComboBox {
+                                            model: modes;
+                                            current-index <=> current-mode;
+                                            accessible-label: "Lighting mode";
+                                            selected => { root.mode-changed(self.current-index); }
+                                        }
+                                    }
+                                    if mode-has-speed && !effect-running: Tip {
+                                        tip: "How fast the animation runs.";
+                                        Field {
+                                            label: "Speed";
+                                            label-width: 76px;
+                                            ASlider { y: (parent.height - self.height) / 2; value <=> speed; label: "Speed"; released(v) => { root.speed-changed(v); } }
+                                            Text { text: round(speed); color: Theme.muted; width: 28px; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.small-size; }
+                                        }
+                                    }
+                                    if mode-has-brightness: Tip {
+                                        tip: "Brightness of this device.";
+                                        Field {
+                                            label: "Brightness";
+                                            label-width: 76px;
+                                            ASlider { y: (parent.height - self.height) / 2; value <=> brightness; label: "Device brightness"; released(v) => { root.brightness-changed(v); } }
+                                            Text { text: round(brightness); color: Theme.muted; width: 28px; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.small-size; }
+                                        }
+                                    }
+                                    if !mode-has-brightness: Tip {
+                                        tip: "Brightness is fixed for this device or mode.";
+                                        Field {
+                                            label: "Brightness";
+                                            label-width: 76px;
+                                            ASlider { y: (parent.height - self.height) / 2; enabled: false; value: 100; label: "Device brightness (fixed)"; }
+                                            Text { text: "Fixed"; color: Theme.muted; width: 40px; horizontal-alignment: right; vertical-alignment: center; font-size: Theme.small-size; }
+                                        }
+                                    }
+                                    // The picker is hidden while a software effect owns the colours.
+                                    if !effect-running: VerticalLayout {
+                                        spacing: 12px;
+                                        Rectangle { height: 1px; background: Theme.line; }
+                                        Label { text: "COLOUR"; }
+                                        if !mode-has-colors: Text { text: "This mode picks its own colours."; color: Theme.text-2; font-size: Theme.small-size; wrap: word-wrap; }
+                                        HorizontalLayout {
+                                            alignment: center;
+                                            opacity: mode-has-colors ? 1 : 0.45;
+                                            ColorWheel {
+                                                width: min(188px, csv.visible-width - 44px);
+                                                height: self.width;
+                                                wheel: root.wheel;
+                                                pressed-at(x, y) => { root.wheel-pressed(x, y); }
+                                                dragged-to(x, y) => { root.wheel-dragged(x, y); }
+                                                released => { root.wheel-released(); }
+                                            }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                            Rectangle {
+                                                width: 36px; height: 36px; border-radius: 9px; background: current-color;
+                                                border-width: 1px; border-color: #80808070;
+                                                accessible-role: image; accessible-label: "Current colour " + hex;
+                                            }
+                                            Tip {
+                                                horizontal-stretch: 1;
+                                                tip: "Type a colour as #RRGGBB and press Enter.";
+                                                LineEdit {
+                                                    // Typing replaces `text`, which drops a plain binding to hex.
+                                                    property <string> src: hex;
+                                                    changed src => { self.text = self.src; }
+                                                    text: hex;
+                                                    accessible-label: "Hex colour";
+                                                    accepted(t) => { root.hex-entered(t); }
+                                                }
+                                            }
+                                            Tip { tip: "Pick a colour from anywhere on your screen."; IconButton { y: (parent.height - self.height) / 2; icon: @image-url("icons/pipette.svg"); label: "Eyedropper"; clicked => { root.eyedropper(); } } }
+                                        }
+                                        HorizontalLayout {
+                                            spacing: 6px;
+                                            Text { text: "R"; color: Theme.muted; vertical-alignment: center; font-weight: 600; }
+                                            Tip { horizontal-stretch: 1; tip: "Red, 0 to 255. Press Enter to apply."; LineEdit { min-width: 52px; input-type: number; property <int> src: red; changed src => { self.text = self.src; } text: red; accessible-label: "Red"; accepted(t) => { root.rgb-entered(t.to-float(), green, blue); } } }
+                                            Text { text: "G"; color: Theme.muted; vertical-alignment: center; font-weight: 600; }
+                                            Tip { horizontal-stretch: 1; tip: "Green, 0 to 255. Press Enter to apply."; LineEdit { min-width: 52px; input-type: number; property <int> src: green; changed src => { self.text = self.src; } text: green; accessible-label: "Green"; accepted(t) => { root.rgb-entered(red, t.to-float(), blue); } } }
+                                            Text { text: "B"; color: Theme.muted; vertical-alignment: center; font-weight: 600; }
+                                            Tip { horizontal-stretch: 1; tip: "Blue, 0 to 255. Press Enter to apply."; LineEdit { min-width: 52px; input-type: number; property <int> src: blue; changed src => { self.text = self.src; } text: blue; accessible-label: "Blue"; accepted(t) => { root.rgb-entered(red, green, t.to-float()); } } }
+                                        }
+                                        Label { text: "SAVED"; }
+                                        HorizontalLayout {
+                                            spacing: 7px;
+                                            alignment: start;
+                                            padding-left: 4px;
+                                            for c[i] in swatches: VerticalLayout { alignment: center; Swatch { width: 22px; height: 22px; value: c; label: "Saved colour " + (i + 1); active: c == current-color; clicked => { root.use-color(c); } } }
+                                            Tip { tip: "Save the current colour."; IconButton { width: 26px; height: 26px; icon: @image-url("icons/plus.svg"); label: "Save colour"; clicked => { root.save-swatch(); } } }
+                                        }
+                                        if recent.length > 0: Label { text: "RECENT"; }
+                                        if recent.length > 0: HorizontalLayout {
+                                            spacing: 8px;
+                                            alignment: start;
+                                            padding-left: 4px;
+                                            for c[i] in recent: Swatch { width: 20px; height: 20px; value: c; label: "Recent colour " + (i + 1); clicked => { root.use-color(c); } }
+                                        }
+                                    }
+                                    if can-save && !effect-running: Tip {
+                                        tip: "Store this look in the device so it stays when Umbrella RGB is closed.";
+                                        AButton { text: "Save to device"; has-icon: true; icon: @image-url("icons/chip.svg"); clicked => { root.save-to-device(); } }
+                                    }
+                                    if slots.length > 0: VerticalLayout {
+                                        spacing: 8px;
+                                        Label { text: "FANS AND LEDS"; }
+                                        Tip {
+                                            tip: "Flashes each lighting slot in turn. Press 'Yes, it lit up' when a fan flashes.";
+                                            AButton { kind: "accent"; text: "Find fans"; has-icon: true; icon: @image-url("icons/dev-fan.svg"); clicked => { root.find-fans(); } }
+                                        }
+                                        for s in slots: HorizontalLayout {
+                                            spacing: 8px;
+                                            height: 32px;
+                                            Text {
+                                                min-width: 44px;
+                                                vertical-alignment: center;
+                                                text: "LED " + (s.slot + 1);
+                                                color: s.role == 2 ? Theme.muted : Theme.text;
+                                            }
+                                            if s.role == 0: Text { horizontal-stretch: 1; min-width: 0; vertical-alignment: center; overflow: elide; text: "Board"; color: Theme.text-2; }
+                                            if s.role == 2: Text { horizontal-stretch: 1; min-width: 0; vertical-alignment: center; overflow: elide; text: "Deleted"; color: Theme.muted; }
+                                            if s.role == 1: LineEdit {
+                                                horizontal-stretch: 1;
+                                                text: s.name;
+                                                placeholder-text: "Fan name";
+                                                accessible-label: "Name of the fans on LED " + (s.slot + 1);
+                                                accepted(t) => { root.slot-role(s.slot, 1, t); }
+                                            }
+                                            if s.role == 0: Tip { tip: "Show these LEDs as fans, with their own card."; IconButton { width: 28px; height: 28px; icon: @image-url("icons/dev-fan.svg"); label: "LED " + (s.slot + 1) + " is fans"; clicked => { root.slot-role(s.slot, 1, ""); } } }
+                                            if s.role == 1: Tip { tip: "Move these LEDs back to the board."; IconButton { width: 28px; height: 28px; icon: @image-url("icons/dev-board.svg"); label: "LED " + (s.slot + 1) + " is on the board"; clicked => { root.slot-role(s.slot, 0, ""); } } }
+                                            if s.role != 2: Tip { tip: "Delete: hide this slot and turn it off."; IconButton { width: 28px; height: 28px; danger: true; icon: @image-url("icons/trash.svg"); label: "Delete LED " + (s.slot + 1); clicked => { root.slot-role(s.slot, 2, ""); } } }
+                                            if s.role == 2: Tip { tip: "Bring this slot back."; IconButton { width: 28px; height: 28px; icon: @image-url("icons/dev-board.svg"); label: "Restore LED " + (s.slot + 1); clicked => { root.slot-role(s.slot, 0, ""); } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        }
+                    } }
+
+                    // ---------- Presets ----------
+                    if page == 1: PageFade { VerticalLayout {
+                        padding: 28px;
+                        padding-bottom: 20px;
+                        spacing: 18px;
+                        PageHeader { title: "Presets"; subtitle: "Applies to every device, or only the ticked ones."; }
+                        Rectangle {
+                            height: 36px;
+                            HorizontalLayout {
+                                spacing: 10px;
+                                new-name := LineEdit { placeholder-text: "Name your current look to save it as a preset"; accessible-label: "New preset name"; }
+                                Tip { tip: "Save what your devices show now (or the running effect) as a preset."; AButton { kind: "primary"; text: "Save preset"; has-icon: true; icon: @image-url("icons/plus.svg"); enabled: new-name.text != ""; clicked => { root.save-preset(new-name.text); new-name.text = ""; } } }
+                            }
+                        }
+                        Rectangle {
+                        vertical-stretch: 1;
+                        psv := ScrollView {
+                            property <int> cols: max(1, floor((self.visible-width + 14px) / 254px));
+                            // Leave room for the overlay scrollbar.
+                            property <length> cw: (self.visible-width - 14px - (cols - 1) * 14px) / cols;
+                            content-width: self.visible-width;
+                            content-height: ceil(presets.length / cols) * 230px + 32px;
+                            for p[i] in presets: Rectangle {
+                                x: mod(i, psv.cols) * (psv.cw + 14px);
+                                y: floor(i / psv.cols) * 230px;
+                                width: psv.cw;
+                                height: 216px;
+                                property <bool> solid: p.c1 == p.c2 && p.c2 == p.c3 && p.kind != "All off";
+                                border-radius: 10px;
+                                background: pta.has-hover ? Theme.raised : Theme.card;
+                                border-width: 1px;
+                                border-color: pta.has-hover ? Theme.line-strong : Theme.line;
+                                animate background, border-color { duration: Theme.fast; }
+                                accessible-role: list-item;
+                                accessible-label: p.name + ", " + p.kind + (p.builtin ? ", built in" : ", yours");
+                                pta := TouchArea { }
+                                VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 10px;
+                                    // Large preview of the look, with a soft glow underneath.
+                                    Rectangle {
+                                        height: 104px;
+                                        border-radius: 10px;
+                                        // Drawn as light on a dark diffuser, like the Effects tiles.
+                                        clip: true;
+                                        background: #07090c;
+                                        border-width: 1px;
+                                        border-color: #ffffff14;
+                                        if solid: Rectangle { background: p.c1; opacity: 0.95; }
+                                        if p.kind == "All off": Icon { width: 32px; height: 32px; source: @image-url("icons/power.svg"); tint: #a3abb8; }
+                                        if !solid && p.kind != "All off" && p.kind != "Effect: Rainbow": Rectangle {
+                                            background: @linear-gradient(90deg, p.c1 0%, p.c2 50%, p.c3 100%);
+                                            opacity: 0.95;
+                                        }
+                                        // Same tuned rainbow as the Effects page.
+                                        if p.kind == "Effect: Rainbow": Rectangle {
+                                            background: @linear-gradient(90deg, #ff3b3b 0%, #ffd23b 17%, #3bff6e 33%, #3bd5ff 50%, #6b3bff 67%, #ff3bd2 83%, #ff3b3b 100%);
+                                            opacity: 0.95;
+                                        }
+                                        // Vignette and sheen so raw primaries sit with the rest of the palette.
+                                        // Diffuser: edges fall off like light behind frosted plastic.
+                                        if !solid && p.kind != "All off": Rectangle { background: @radial-gradient(circle, #00000000 0%, #00000000 55%, #0000001f 100%); }
+                                    }
+                                    VerticalLayout {
+                                        spacing: 2px;
+                                        Text { text: p.name; color: Theme.text; font-weight: 650; font-size: Theme.heading-size; overflow: elide; }
+                                        Text { text: (p.builtin ? "Built in · " : "Yours · ") + p.kind; color: Theme.text-2; font-size: Theme.small-size; overflow: elide; }
+                                    }
+                                    HorizontalLayout {
+                                        spacing: 8px;
+                                        Tip { horizontal-stretch: 1; tip: "Apply this look to all devices (or the ticked ones)."; AButton { kind: pta.has-hover ? "primary" : "accent"; compact: true; text: "Apply"; clicked => { root.apply-preset(i); } } }
+                                        Tip { tip: "Make a copy you can change."; AButton { compact: true; kind: "ghost"; text: "Duplicate"; clicked => { root.duplicate-preset(i); } } }
+                                        if !p.builtin: Tip { tip: "Rename: type a new name and press Enter."; LineEdit { width: 110px; height: 30px; placeholder-text: "Rename…"; accessible-label: "Rename " + p.name; accepted(t) => { root.rename-preset(i, t); } } }
+                                        if !p.builtin: Tip { tip: "Delete this preset."; IconButton { width: 30px; height: 30px; danger: true; icon: @image-url("icons/trash.svg"); label: "Delete " + p.name; clicked => { root.delete-preset(i); } } }
+                                    }
+                                }
+                            }
+                        }
+                        // Fade at the bottom edge hints that the list scrolls.
+                        Rectangle {
+                            y: parent.height - 28px; height: 28px;
+                            background: @linear-gradient(180deg, Theme.window.with-alpha(0) 0%, Theme.window 100%);
+                        }
+                        }
+                    } }
+
+                    // ---------- Effects ----------
+                    if page == 2: PageFade { ScrollView {
+                        VerticalLayout {
+                            padding: 28px;
+                            spacing: 18px;
+                            alignment: start;
+                            PageHeader {
+                                title: "Effects";
+                                subtitle: "Run across every device in case order, using the colours from the Devices page.";
+                            }
+                            if Theme.reduce-motion: Text { text: "Previews are still because your desktop asks for reduced motion."; color: Theme.muted; font-size: Theme.small-size; }
+                            ecols := GridLayout {
+                                    spacing: 12px;
+                                    property <int> cols: 4;
+                                    for k[i] in fx-kinds: Tip {
+                                        col: mod(i, ecols.cols);
+                                        row: floor(i / ecols.cols);
+                                        tip: fx-hints[i];
+                                        Tile { horizontal-stretch: 1; label: k; hint: fx-hints[i]; art: fx-arts[i]; anim: fx-anims[i]; phase: effect-running && effect-name == k ? root.phase : 0.3; active: effect-running && effect-name == k; clicked => { fx-kind = i; if (self.active) { root.stop-effect(); } else { root.start-effect(k, root.fx-speed, fx-dirs[dir.current-index], sync.checked); } } }
+                                    }
+                            }
+                            Card {
+                                title: "Settings for " + fx-kinds[fx-kind];
+                                Field {
+                                    label: "Speed";
+                                    Text { text: "Slow"; color: Theme.muted; font-size: Theme.small-size; vertical-alignment: center; }
+                                    ASlider { y: (parent.height - self.height) / 2; value <=> root.fx-speed; label: "Effect speed"; }
+                                    Text { text: "Fast"; color: Theme.muted; font-size: Theme.small-size; vertical-alignment: center; }
+                                }
+                                Field {
+                                    label: "Direction";
+                                    dir := ComboBox { model: fx-dirs; current-index: 0; accessible-label: "Direction"; }
+                                }
+                                Tip { tip: "On: one effect flows across all devices. Off: each device runs its own copy."; sync := AToggle { text: "Sync across all devices"; checked: true; } }
+                                Rectangle { height: 1px; background: Theme.line; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    AButton { kind: "primary"; text: effect-running ? "Restart effect" : "Start effect"; has-icon: true; icon: @image-url("icons/play.svg"); clicked => { root.start-effect(fx-kinds[fx-kind], root.fx-speed, fx-dirs[dir.current-index], sync.checked); } }
+                                    AButton { text: "Stop"; has-icon: true; icon: @image-url("icons/stop.svg"); enabled: effect-running; clicked => { root.stop-effect(); } }
+                                }
+                                Text { text: "Frame rate is set in Settings (default 30 fps)."; color: Theme.text-2; font-size: Theme.small-size; wrap: word-wrap; }
+                            }
+                        }
+                    } }
+
+                    // ---------- Reactive ----------
+                    if page == 3: PageFade { ScrollView {
+                        VerticalLayout {
+                            padding: 28px;
+                            spacing: 18px;
+                            alignment: start;
+                            PageHeader { title: "Reactive lighting"; subtitle: "Lights that follow your music, your screen or your temperatures. Only one runs at a time."; }
+                            if reactive-status != "": Rectangle {
+                                height: max(56px, rs.preferred-height);
+                                border-radius: 8px;
+                                background: Theme.accent-soft;
+                                border-width: 1px;
+                                border-color: Theme.accent.with-alpha(0.45);
+                                accessible-role: text;
+                                accessible-label: reactive-status;
+                                rs := HorizontalLayout {
+                                    padding: 10px;
+                                    padding-left: 16px;
+                                    spacing: 12px;
+                                    VerticalLayout { alignment: center; StatusPill { text: "Live"; tone: Theme.accent; strong: true; } }
+                                    Text { text: reactive-status; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; wrap: word-wrap; }
+                                    VerticalLayout { alignment: center; AButton { text: "Stop"; has-icon: true; icon: @image-url("icons/stop.svg"); clicked => { root.stop-reactive(); } } }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 16px;
+                                Card {
+                                    horizontal-stretch: 1;
+                                    title: "Music";
+                                    subtitle: "Follows whatever your computer is playing.";
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        Tip { horizontal-stretch: 1; tip: "Low notes on one side, high notes on the other."; Tile { horizontal-stretch: 1; label: "Spectrum"; active: reactive-name == "Music spectrum"; hint: "Bars follow the music"; anim: "none"; art: @linear-gradient(90deg, #ff3b6b 0%, #ff8a3b 25%, #ffd23b 50%, #3bd5ff 75%, #6b3bff 100%); clicked => { root.start-audio("spectrum"); } } }
+                                        Tip { horizontal-stretch: 1; tip: "Every light flashes on the beat."; Tile { horizontal-stretch: 1; label: "Beat pulse"; active: reactive-name == "Music beat"; hint: "Flashes on the beat"; anim: "none"; art: @radial-gradient(circle, #ffffff 0%, #e07bff 18%, #8a2be2 45%, #1e0636 100%); clicked => { root.start-audio("beat"); } } }
+                                    }
+                                }
+                                Card {
+                                    horizontal-stretch: 1;
+                                    title: "Screen";
+                                    subtitle: "Your desktop will ask which screen to share.";
+                                    HorizontalLayout {
+                                        spacing: 12px;
+                                        Tip { horizontal-stretch: 1; tip: "Every light shows the average colour of your screen."; Tile { horizontal-stretch: 1; label: "Average colour"; active: reactive-name == "Screen average"; hint: "One colour from your screen"; anim: "none"; art: @linear-gradient(135deg, #1e3a75 0%, #3f7bd1 50%, #8ec5ff 100%); clicked => { root.start-screen("average"); } } }
+                                        Tip { horizontal-stretch: 1; tip: "Lights take the colour of the nearest screen edge."; Tile { horizontal-stretch: 1; label: "Edge colours"; active: reactive-name == "Screen edges"; hint: "Colours from the screen edges"; anim: "none"; art: @linear-gradient(90deg, #ff7a3d 0%, #ff7a3d 12%, #141820 30%, #141820 70%, #2dd4c8 88%, #2dd4c8 100%); clicked => { root.start-screen("edges"); } } }
+                                    }
+                                }
+                            }
+                            Card {
+                                title: "Temperature";
+                                subtitle: "Blue when cool, shading to red as it gets hot.";
+                                Field {
+                                    label: "Sensor";
+                                    sensor := ComboBox { horizontal-stretch: 1; model: sensors.length == 0 ? ["No sensors found"] : sensors; enabled: sensors.length > 0; accessible-label: "Temperature sensor"; }
+                                }
+                                Field {
+                                    label: "Range";
+                                    Text { text: "Cold at"; color: Theme.text-2; vertical-alignment: center; }
+                                    lo := SpinBox { width: 104px; minimum: 0; maximum: 110; value: 35; accessible-label: "Cold temperature in degrees Celsius"; }
+                                    Text { text: "hot at"; color: Theme.text-2; vertical-alignment: center; }
+                                    hi := SpinBox { width: 104px; minimum: 0; maximum: 120; value: 80; accessible-label: "Hot temperature in degrees Celsius"; }
+                                    Text { text: "°C"; color: Theme.text-2; vertical-alignment: center; }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                                Rectangle { height: 12px; border-radius: 6px; background: @linear-gradient(90deg, #3b82f6 0%, #2dd4c8 30%, #22c55e 50%, #f59e0b 75%, #ef4444 100%); }
+                                if sensors.length == 0: EmptyState { icon: @image-url("icons/thermo.svg"); title: "No temperature sensors found"; body: "Sensors come from the kernel's hwmon interface. Load the driver for your board's sensor chip to see them here."; }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    AButton { kind: "primary"; text: "Start"; has-icon: true; icon: @image-url("icons/thermo.svg"); enabled: sensors.length > 0 && lo.value < hi.value; clicked => { root.start-temperature(sensors[sensor.current-index], lo.value, hi.value); } }
+                                }
+                            }
+                        }
+                    } }
+
+                    // ---------- Profiles & automation ----------
+                    if page == 4: PageFade { ScrollView {
+                        VerticalLayout {
+                            padding: 28px;
+                            spacing: 18px;
+                            alignment: start;
+                            PageHeader { title: "Profiles & automation"; subtitle: "A profile remembers every device's look. Switch from the top bar, the tray icon or the command line."; }
+                            Card {
+                                title: "Your profiles";
+                                for p[i] in profiles: Rectangle {
+                                    property <bool> active: i == current-profile;
+                                    property <bool> editing;
+                                    height: 56px;
+                                    border-radius: 10px;
+                                    background: active ? Theme.accent-soft : (rta.has-hover ? Theme.hover : Theme.raised);
+                                    border-width: 1px;
+                                    border-color: active ? Theme.accent.with-alpha(0.45) : Theme.line;
+                                    animate background { duration: Theme.fast; }
+                                    accessible-role: list-item;
+                                    accessible-label: p + (active ? ", active" : "");
+                                    rta := TouchArea { }
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 10px;
+                                        spacing: 10px;
+                                        Icon { y: (parent.height - self.height) / 2; source: @image-url("icons/profiles.svg"); tint: active ? Theme.accent : Theme.muted; }
+                                        Text { text: p; color: Theme.text; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+                                        if active: VerticalLayout { alignment: center; StatusPill { text: "Active"; tone: Theme.accent; } }
+                                        if active && editing: VerticalLayout { alignment: center; LineEdit { height: 34px; width: 170px; placeholder-text: "New name, then Enter"; accessible-label: "Rename " + p; accepted(t) => { root.rename-profile(t); editing = false; } } }
+                                        if active: VerticalLayout { alignment: center; Tip { tip: "Rename this profile."; IconButton { icon: @image-url("icons/edit.svg"); label: "Rename " + p; active: editing; clicked => { editing = !editing; } } } }
+                                        if active: VerticalLayout { alignment: center; Tip { tip: "Delete this profile."; IconButton { danger: true; icon: @image-url("icons/trash.svg"); label: "Delete " + p; clicked => { root.delete-profile(); } } } }
+                                        if !active: VerticalLayout { alignment: center; AButton { text: "Switch to"; clicked => { root.profile-selected(i); } } }
+                                    }
+                                }
+                                if profiles.length == 0: EmptyState { icon: @image-url("icons/profiles.svg"); title: "No profiles yet"; body: "Set up your lights the way you like them, then save them below."; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    pname := LineEdit { placeholder-text: "Name for a new profile, e.g. Gaming"; accessible-label: "New profile name"; }
+                                    Tip { tip: "Save everything you see now under this name."; AButton { text: "Save current look"; has-icon: true; icon: @image-url("icons/plus.svg"); kind: "primary"; enabled: pname.text != ""; clicked => { root.save-profile(pname.text); pname.text = ""; } } }
+                                }
+                            }
+                            Card {
+                                title: "Switch when a program runs";
+                                subtitle: "Handy for games: the profile switches when the program starts and back when it closes.";
+                                for r[i] in process-rules: Rectangle {
+                                    height: 48px;
+                                    border-radius: 10px;
+                                    background: Theme.raised;
+                                    border-width: 1px;
+                                    border-color: Theme.line;
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 8px;
+                                        spacing: 8px;
+                                        Text { text: "When “" + r.left + "” runs, use " + r.right; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                        VerticalLayout { alignment: center; IconButton { width: 32px; height: 32px; danger: true; icon: @image-url("icons/trash.svg"); label: "Remove rule for " + r.left; clicked => { root.remove-process-rule(i); } } }
+                                    }
+                                }
+                                if process-rules.length == 0: Text { text: "No program rules yet."; color: Theme.text-2; font-size: Theme.small-size; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    proc := LineEdit { horizontal-stretch: 2; placeholder-text: "Program name, e.g. steam or cs2"; accessible-label: "Program name"; }
+                                    pp := ComboBox { horizontal-stretch: 1; model: profiles.length == 0 ? ["Save a profile first"] : profiles; enabled: profiles.length > 0; accessible-label: "Profile to use"; }
+                                    AButton { text: "Add rule"; enabled: profiles.length > 0 && proc.text != ""; clicked => { root.add-process-rule(proc.text, profiles[pp.current-index]); proc.text = ""; } }
+                                }
+                            }
+                            Card {
+                                title: "Switch at a time of day";
+                                subtitle: "For example a dim profile at night.";
+                                for r[i] in schedule-rules: Rectangle {
+                                    height: 48px;
+                                    border-radius: 10px;
+                                    background: Theme.raised;
+                                    border-width: 1px;
+                                    border-color: Theme.line;
+                                    HorizontalLayout {
+                                        padding-left: 14px;
+                                        padding-right: 8px;
+                                        spacing: 8px;
+                                        Text { text: "At " + r.left + ", use " + r.right; color: Theme.text; horizontal-stretch: 1; vertical-alignment: center; overflow: elide; }
+                                        VerticalLayout { alignment: center; IconButton { width: 32px; height: 32px; danger: true; icon: @image-url("icons/trash.svg"); label: "Remove rule at " + r.left; clicked => { root.remove-schedule-rule(i); } } }
+                                    }
+                                }
+                                if schedule-rules.length == 0: Text { text: "No time rules yet."; color: Theme.text-2; font-size: Theme.small-size; }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    tm := LineEdit { placeholder-text: "Time, e.g. 22:30"; accessible-label: "Time in hours and minutes"; width: 170px; }
+                                    sp := ComboBox { horizontal-stretch: 1; model: profiles.length == 0 ? ["Save a profile first"] : profiles; enabled: profiles.length > 0; accessible-label: "Profile to use"; }
+                                    AButton { text: "Add rule"; enabled: profiles.length > 0 && tm.text != ""; clicked => { root.add-schedule-rule(tm.text, profiles[sp.current-index]); tm.text = ""; } }
+                                }
+                            }
+                        }
+                    } }
+
+                    // ---------- Settings ----------
+                    if page == 5: PageFade { ScrollView {
+                        VerticalLayout {
+                            padding: 28px;
+                            spacing: 18px;
+                            alignment: start;
+                            PageHeader { title: "Settings"; subtitle: "How Umbrella RGB starts, runs and reaches your hardware."; }
+                            Card {
+                                title: "General";
+                                Tip { tip: "Start Umbrella RGB in the tray when you log in."; AToggle { text: "Start on login"; checked <=> start-on-login; toggled => { root.settings-changed(); } } }
+                                Tip { tip: "Restore the last profile when the app starts and after the computer wakes up."; AToggle { text: "Restore last profile on start and after sleep"; checked <=> restore-on-start; toggled => { root.settings-changed(); } } }
+                                Tip { tip: "Closing the window keeps the app running in the tray."; AToggle { text: "Keep running in the tray when the window is closed"; checked <=> minimize-to-tray; toggled => { root.settings-changed(); } } }
+                                Tip { tip: "Soft sounds when lights, effects or profiles change."; AToggle { text: "Sound effects"; checked <=> sound-effects; toggled => { root.settings-changed(); } } }
+                                Rectangle { height: 1px; background: Theme.line; }
+                                Field {
+                                    label: "Frame rate";
+                                    Tip { tip: "Frames per second for software effects. 30 uses well under 2% CPU."; SpinBox { width: 120px; minimum: 5; maximum: 60; value <=> fps; accessible-label: "Effect frame rate in frames per second"; edited => { root.settings-changed(); } } }
+                                    Text { text: "frames per second for software effects"; color: Theme.text-2; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                }
+                            }
+                            Card {
+                                title: "OpenRGB";
+                                subtitle: "If OpenRGB is running with its SDK server, its devices appear here too. Devices Umbrella RGB drives itself are not shown twice.";
+                                AToggle { text: "Use devices from OpenRGB"; checked <=> openrgb-enabled; toggled => { root.settings-changed(); } }
+                                Field {
+                                    label: "Address";
+                                    Tip { tip: "Press Enter to apply."; LineEdit { width: 220px; text <=> openrgb-host; enabled: openrgb-enabled; accessible-label: "OpenRGB host"; accepted => { root.settings-changed(); } } }
+                                    Text { text: "Port"; color: Theme.text-2; vertical-alignment: center; }
+                                    SpinBox { width: 130px; minimum: 1; maximum: 65535; value <=> openrgb-port; enabled: openrgb-enabled; accessible-label: "OpenRGB port"; edited => { root.settings-changed(); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                }
+                            }
+                            Card {
+                                title: "Memory (RAM) lighting";
+                                Rectangle {
+                                    border-radius: 10px;
+                                    background: Theme.warn.with-alpha(0.1);
+                                    border-width: 1px;
+                                    border-color: Theme.warn.with-alpha(0.4);
+                                    height: ramw.preferred-height;
+                                    accessible-role: text;
+                                    accessible-label: "Warning: a wrong write can damage a memory module.";
+                                    ramw := HorizontalLayout {
+                                        padding: 14px;
+                                        spacing: 12px;
+                                        VerticalLayout { alignment: start; Icon { source: @image-url("icons/shield.svg"); tint: Theme.warn; } }
+                                        VerticalLayout {
+                                            spacing: 6px;
+                                            Text { text: "A wrong write can damage a memory module"; color: Theme.text; font-weight: 600; wrap: word-wrap; }
+                                            Text { text: "Memory shares a bus with other parts of your motherboard. Umbrella RGB only talks to RAM after you turn this on and tell it which kit you have:"; color: Theme.text-2; wrap: word-wrap; font-size: Theme.small-size; }
+                                            Text { text: "1.  Run Unknown devices in Tools to see which addresses answer.\n2.  Add your kit with umbrella-rgb ram-add (see the README)."; color: Theme.text-2; wrap: word-wrap; font-size: Theme.small-size; }
+                                        }
+                                    }
+                                }
+                                AToggle { text: "I understand, enable memory lighting"; checked <=> ram-enabled; toggled => { root.settings-changed(); } }
+                            }
+                            Card {
+                                title: "Hardware access";
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    VerticalLayout { alignment: center; StatusPill { text: setup-installed ? "Installed" : "Not installed"; tone: setup-installed ? Theme.ok : Theme.warn; } }
+                                    Text { text: setup-installed ? "Access rules are installed. Umbrella RGB can talk to your devices." : "Access rules are not installed. Some devices can't be controlled yet."; color: Theme.text; vertical-alignment: center; wrap: word-wrap; horizontal-stretch: 1; }
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    AButton { text: setup-installed ? "Run setup again" : "Set up access"; has-icon: true; icon: @image-url("icons/shield.svg"); kind: setup-installed ? "secondary" : "primary"; clicked => { root.run-setup(); } }
+                                    Tip { tip: "Remove exactly the two files the setup added."; AButton { text: "Undo setup"; enabled: setup-installed; clicked => { root.undo-setup(); } } }
+                                }
+                            }
+                            Card {
+                                title: "Your settings";
+                                subtitle: "Stored in " + config-dir;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    alignment: start;
+                                    Tip { tip: "Save settings, presets and profiles to umbrella-rgb-settings.toml in your home folder."; AButton { text: "Export…"; clicked => { root.export-settings(); } } }
+                                    Tip { tip: "Load umbrella-rgb-settings.toml from your home folder."; AButton { text: "Import…"; clicked => { root.import-settings(); } } }
+                                    AButton { kind: "ghost"; text: "Show the tour again"; clicked => { page = 0; tour-step = 1; } }
+                                }
+                            }
+                        }
+                    } }
+
+                    // ---------- Tools ----------
+                    if page == 6: PageFade { VerticalLayout {
+                        padding: 28px;
+                        padding-bottom: 20px;
+                        spacing: 18px;
+                        PageHeader { title: "Tools"; subtitle: "Troubleshooting and reports for new devices. Nothing here writes to your hardware."; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            alignment: start;
+                            Tip { tip: "Look for devices again (after plugging something in, or after setup)."; AButton { has-icon: true; icon: @image-url("icons/refresh.svg"); text: "Rescan devices"; clicked => { root.rescan(); } } }
+                            Tip { tip: "List devices no driver supports yet, and make a report to attach to a GitHub issue."; AButton { has-icon: true; icon: @image-url("icons/search.svg"); text: "Unknown devices"; clicked => { root.tool("unknown"); } } }
+                            Tip { tip: "Graphics card IDs and a read-only dump of its RGB controller. Nothing is written."; AButton { has-icon: true; icon: @image-url("icons/chip.svg"); text: "Graphics card info"; clicked => { root.tool("gpu"); } } }
+                            Tip { tip: "Messages from the last device scan."; AButton { has-icon: true; icon: @image-url("icons/file.svg"); text: "Scan messages"; clicked => { root.tool("notes"); } } }
+                        }
+                        Rectangle {
+                            vertical-stretch: 1;
+                            border-radius: 10px;
+                            background: Theme.card;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            VerticalLayout {
+                                padding: 16px;
+                                spacing: 12px;
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text { text: "Output"; color: Theme.text; font-size: Theme.heading-size; font-weight: 650; vertical-alignment: center; horizontal-stretch: 1; }
+                                    Tip { tip: "Copy the output to the clipboard."; AButton { compact: true; text: "Copy"; has-icon: true; icon: @image-url("icons/copy.svg"); enabled: tool-text != ""; clicked => { root.copy-tool-text(); } } }
+                                    Tip { tip: "Save the output to a file in your home folder."; AButton { compact: true; text: "Save report"; has-icon: true; icon: @image-url("icons/file.svg"); enabled: tool-text != ""; clicked => { root.tool("save"); } } }
+                                }
+                                if tool-text == "": VerticalLayout {
+                                    vertical-stretch: 1;
+                                    alignment: center;
+                                    HorizontalLayout {
+                                        alignment: center;
+                                        VerticalLayout {
+                                            spacing: 8px;
+                                            HorizontalLayout { alignment: center; Icon { source: @image-url("icons/tools.svg"); tint: Theme.muted; width: 24px; height: 24px; } }
+                                            Text { text: "Nothing to show yet"; color: Theme.text; font-weight: 600; horizontal-alignment: center; }
+                                            Text { text: "Run a tool above. Its output appears here."; color: Theme.text-2; font-size: Theme.small-size; horizontal-alignment: center; }
+                                        }
+                                    }
+                                }
+                                if tool-text != "": TextEdit {
+                                    vertical-stretch: 1;
+                                    read-only: true;
+                                    text: tool-text;
+                                    font-size: 12.5px;
+                                    accessible-label: "Tool output";
+                                }
+                            }
+                        }
+                    } }
+                }
+            }
+        }
+    }
+
+    // ===================== first-run setup =====================
+    if setup-needed && !mock: Rectangle {
+        background: #000000a0;
+        TouchArea { }
+        Card {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(600px, parent.width - 48px);
+            height: self.preferred-height;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #00000080;
+            HorizontalLayout {
+                spacing: 14px;
+                Rectangle {
+                    width: 44px; height: 44px; border-radius: 22px;
+                    background: Theme.accent-soft;
+                    Icon { source: @image-url("icons/shield.svg"); tint: Theme.accent; width: 22px; height: 22px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 3px;
+                    Text { text: "One-time setup"; font-size: 20px; font-weight: 650; color: Theme.text; }
+                    Text { text: "Takes a few seconds. You'll be asked for your password once."; color: Theme.text-2; wrap: word-wrap; }
+                }
+            }
+            Text {
+                text: "To change your lights, Umbrella RGB needs permission to talk to them. The setup:\n\n•  lets you (not every user) use your RGB devices and the graphics card's lighting chip;\n•  turns on the Linux module that graphics card and memory lighting need (i2c-dev), now and at every start.\n\nThe app itself never runs as administrator, and \"Undo setup\" in Settings removes exactly what this adds.";
+                wrap: word-wrap;
+                color: Theme.text;
+            }
+            if setup-details != "": Text { text: setup-details; wrap: word-wrap; color: Theme.text-2; font-size: Theme.small-size; }
+            if setup-hints != "": Rectangle {
+                height: hint-t.preferred-height + 20px;
+                border-radius: 8px;
+                background: Theme.warn.with-alpha(0.12);
+                hint-t := Text { x: 10px; width: parent.width - 20px; text: setup-hints; wrap: word-wrap; color: Theme.warn; font-size: Theme.small-size; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                AButton { kind: "ghost"; text: "Not now"; clicked => { root.dismiss-setup(); } }
+                AButton { kind: "primary"; text: "Set up access"; clicked => { root.run-setup(); } }
+            }
+        }
+    }
+
+    // ===================== tour =====================
+    if tour-step > 0 && !(setup-needed && !mock): Rectangle {
+        background: #00000070;
+        TouchArea { }
+        Card {
+            property <[string]> titles: ["", "Your devices", "Pick a colour", "Presets and effects", "Profiles"];
+            property <[string]> texts: [
+                "",
+                "Every lighting device we found is listed on the left of the Devices page. Click one to see its picture. Click LEDs to select them, or drag a box around several.",
+                "Use the wheel: the ring picks the colour, the square picks how strong and bright it is. The new colour goes straight to the selected LEDs (or the whole device).",
+                "Presets give everything one look in one click. Effects like Rainbow or Wave flow across all your devices in the order they sit in your case.",
+                "Save what you like as a profile. Switch profiles from the top bar or the tray icon, or let them switch automatically when a game starts or at a set time."
+            ];
+            x: (parent.width - self.width) / 2;
+            y: parent.height - self.height - 40px;
+            width: min(540px, parent.width - 48px);
+            height: self.preferred-height;
+            drop-shadow-blur: 30px;
+            drop-shadow-color: #00000080;
+            HorizontalLayout {
+                spacing: 6px;
+                for s in 4: Rectangle {
+                    y: (parent.height - self.height) / 2;
+                    width: s + 1 == tour-step ? 22px : 8px; height: 8px; border-radius: 4px;
+                    background: s + 1 <= tour-step ? Theme.accent : Theme.line-strong;
+                    animate width { duration: Theme.medium; }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                Text { text: "Step " + tour-step + " of 4"; color: Theme.text-2; font-size: Theme.small-size; }
+            }
+            Text { text: titles[tour-step]; font-size: 19px; font-weight: 650; color: Theme.text; }
+            Text { text: texts[tour-step]; wrap: word-wrap; color: Theme.text; }
+            HorizontalLayout {
+                spacing: 10px;
+                alignment: end;
+                AButton { kind: "ghost"; text: "Skip tour"; clicked => { tour-step = 0; root.tour-next(); } }
+                AButton { kind: "primary"; text: tour-step == 4 ? "Done" : "Next"; clicked => { tour-step = tour-step >= 4 ? 0 : tour-step + 1; root.tour-next(); } }
+            }
+        }
+    }
+
+    // ===================== LED finder =====================
+    if finder-open: Rectangle {
+        background: #000000a0;
+        TouchArea { }
+        Rectangle {
+            width: 420px;
+            height: fl.preferred-height;
+            border-radius: 12px;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000060;
+            fl := VerticalLayout {
+                padding: 24px;
+                spacing: 14px;
+                Text { text: "Finding your fans"; font-size: 18px; font-weight: 650; color: Theme.text; }
+                Text {
+                    text: "Each lighting slot flashes white in turn. Watch your fans and press the button while one flashes.";
+                    wrap: word-wrap;
+                    color: Theme.text-2;
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    for i in finder-total: Rectangle {
+                        height: 6px;
+                        border-radius: 3px;
+                        background: i < finder-step ? Theme.accent.with-alpha(0.5) : i == finder-step ? Theme.accent : Theme.line;
+                        animate background { duration: Theme.fast; }
+                    }
+                }
+                Text {
+                    text: "LED " + (finder-step + 1) + " of " + finder-total + " is flashing" + (finder-found > 0 ? "  ·  " + finder-found + (finder-found == 1 ? " fan found" : " fans found") : "");
+                    color: Theme.text;
+                    accessible-role: text;
+                }
+                AButton {
+                    kind: "primary";
+                    text: finder-credited ? "Got it" : "Yes, it lit up";
+                    has-icon: true;
+                    icon: @image-url("icons/dev-fan.svg");
+                    clicked => { root.finder-yes(); }
+                }
+                HorizontalLayout {
+                    alignment: end;
+                    AButton { kind: "ghost"; text: "Cancel"; clicked => { root.finder-cancel(); } }
+                }
+            }
+        }
+    }
+
+    // ===================== tooltip bubble =====================
+    if Tooltip.text != "": Rectangle {
+        x: min(Tooltip.x, root.width - self.width - 8px);
+        y: min(Tooltip.y, root.height - self.height - 8px);
+        width: min(320px, tt.preferred-width + 20px);
+        height: tt.preferred-height + 12px;
+        background: Theme.dark ? #20252d : #1d2128;
+        border-width: 1px;
+        border-color: Theme.dark ? #343b46 : #1d2128;
+        border-radius: 8px;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: #00000060;
+        tt := Text {
+            x: 10px; y: 6px;
+            width: parent.width - 20px;
+            text: Tooltip.text;
+            color: #f2f4f7;
+            wrap: word-wrap;
+            font-size: Theme.small-size;
+        }
+    }
+}

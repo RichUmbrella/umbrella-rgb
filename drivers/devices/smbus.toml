@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# SMBus memory (RAM) controllers. Addresses from OpenRGB
+# (ENESMBusControllerDetect.cpp, CorsairVengeanceControllerDetect.cpp,
+# KingstonFuryDRAMController.h; https://gitlab.com/CalcProgrammer1/OpenRGB,
+# GPL-2.0-or-later). Thank you, OpenRGB.
+#
+# SAFETY: RAM SPD/RGB chips share the motherboard SMBus with other parts. Umbrella
+# RGB never writes to a RAM address unless the user has turned on "Memory
+# lighting" in Settings AND told the app which kit is installed. Before that, the
+# only transactions are read-only presence checks at the addresses listed here.
+# Remapping modules from 0x77 (which OpenRGB does for ENE) is never performed.
+
+[[smbus]]
+controller = "ene_dram"
+name = "ENE / ASUS Aura DRAM (also G.Skill Trident Z RGB, Geil, Team T-Force)"
+addresses = [0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77]
+leds = 8
+
+[[smbus]]
+controller = "corsair_vengeance"
+name = "Corsair Vengeance RGB (single zone)"
+addresses = [0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F]
+leds = 1
+
+[[smbus]]
+controller = "kingston_fury"
+name = "Kingston Fury Beast/Renegade DDR4"
+addresses = [0x58, 0x59, 0x5A, 0x5B, 0x5C, 0x5D, 0x5E, 0x5F]
+leds = 10
+
+[[smbus]]
+controller = "kingston_fury"
+name = "Kingston Fury Beast/Renegade DDR5"
+addresses = [0x60, 0x61, 0x62, 0x63, 0x64, 0x65, 0x66, 0x67]
+leds = 12

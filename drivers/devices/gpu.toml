@@ -1,0 +1,1275 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# Gigabyte RGB Fusion 2 GPU device table.
+# Generated from OpenRGB's GigabyteRGBFusion2GPUControllerDetect.cpp and
+# GigabyteRGBFusion2BlackwellGPUControllerDetect.cpp plus pci_ids.h
+# (https://gitlab.com/CalcProgrammer1/OpenRGB, GPL-2.0-or-later). Thank you, OpenRGB.
+#
+# Each entry is one controller on one card. A card can have two entries
+# (for example the RX 9070 GRE lists both a Fusion2 controller at 0x73 and
+# a Blackwell-style controller at 0x75); the driver probes each read-only.
+#
+# `verified = true` means someone confirmed the IDs with `lspci -nn -vv` on the
+# real card and saw the lights change. To add a card, copy an entry, fill in
+# the IDs from `umbrella-rgb gpu-info` and open a pull request.
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2060 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1F06
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF7
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2060 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1F06
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF8
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2070"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1F07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B7
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2070 XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1F07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B4
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2070 XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1F07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B5
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2070 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E84
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF5
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2070 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E84
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF6
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E87
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B2
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E87
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B3
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E87
+subsystem_vendor = 0x1458
+subsystem_device = 0x37A2
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E87
+subsystem_vendor = 0x1458
+subsystem_device = 0x37B1
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF3
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x3FF4
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER Waterforce WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x4002
+address = 0x51
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER Waterforce WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x4003
+address = 0x51
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER Waterforce"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x4004
+address = 0x08
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 SUPER Waterforce"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E81
+subsystem_vendor = 0x1458
+subsystem_device = 0x4005
+address = 0x08
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 Ti 11G"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37BF
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 Ti XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37BC
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 2080 Ti XTREME"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x1E07
+subsystem_vendor = 0x1458
+subsystem_device = 0x37BD
+address = 0x50
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3060 ELITE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2487
+subsystem_vendor = 0x1458
+subsystem_device = 0x407B
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3060 ELITE Rev A1"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2503
+subsystem_vendor = 0x1458
+subsystem_device = 0x407B
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3060 ELITE LHR"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2504
+subsystem_vendor = 0x1458
+subsystem_device = 0x407B
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3060 Ti ELITE LHR"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2489
+subsystem_vendor = 0x1458
+subsystem_device = 0x4076
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x24C9
+subsystem_vendor = 0x1458
+subsystem_device = 0x40CD
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2486
+subsystem_vendor = 0x1458
+subsystem_device = 0x405A
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti GAMING OC LHR Rev 2"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2489
+subsystem_vendor = 0x1458
+subsystem_device = 0x405A
+address = 0x32
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti GAMING OC LHR"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2489
+subsystem_vendor = 0x1458
+subsystem_device = 0x405A
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti GAMING OC PRO"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2486
+subsystem_vendor = 0x1458
+subsystem_device = 0x405E
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3060 Ti Gaming OC PRO LHR"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2489
+subsystem_vendor = 0x1458
+subsystem_device = 0x405E
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3070 MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2484
+subsystem_vendor = 0x1458
+subsystem_device = 0x4069
+address = 0x66
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3070 MASTER LHR"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2488
+subsystem_vendor = 0x1458
+subsystem_device = 0x4069
+address = 0x66
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3070 Ti MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2482
+subsystem_vendor = 0x1458
+subsystem_device = 0x408E
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 XTREME WATERFORCE WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2206
+subsystem_vendor = 0x1458
+subsystem_device = 0x4038
+address = 0x64
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 XTREME WATERFORCE WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2216
+subsystem_vendor = 0x1458
+subsystem_device = 0x4038
+address = 0x64
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 XTREME WATERFORCE V2"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2216
+subsystem_vendor = 0x1458
+subsystem_device = 0x4037
+address = 0x65
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 12G XTREME WATERFORCE WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x220A
+subsystem_vendor = 0x1458
+subsystem_device = 0x40A3
+address = 0x64
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3080 Ti Vision OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2208
+subsystem_vendor = 0x1458
+subsystem_device = 0x4087
+address = 0x63
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 Ti XTREME WATERFORCE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2208
+subsystem_vendor = 0x1458
+subsystem_device = 0x4083
+address = 0x65
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3080 Ti XTREME WATERFORCE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2208
+subsystem_vendor = 0x1458
+subsystem_device = 0x4082
+address = 0x64
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 3090 VISION OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2204
+subsystem_vendor = 0x1458
+subsystem_device = 0x4044
+address = 0x63
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3090 XTREME WATERFORCE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2204
+subsystem_vendor = 0x1458
+subsystem_device = 0x4039
+address = 0x65
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 3090 XTREME WATERFORCE WB"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2204
+subsystem_vendor = 0x1458
+subsystem_device = 0x403A
+address = 0x64
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2786
+subsystem_vendor = 0x1458
+subsystem_device = 0x40C6
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2786
+subsystem_vendor = 0x1458
+subsystem_device = 0x412B
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2709
+subsystem_vendor = 0x1458
+subsystem_device = 0x412B
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte Geforce RTX 4070 Aero OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2786
+subsystem_vendor = 0x1458
+subsystem_device = 0x40E6
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 SUPER GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2783
+subsystem_vendor = 0x1458
+subsystem_device = 0x4138
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 SUPER Aero OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2783
+subsystem_vendor = 0x1458
+subsystem_device = 0x4139
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 SUPER Eagle OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2783
+subsystem_vendor = 0x1458
+subsystem_device = 0x413A
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 SUPER Eagle OC ICE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2783
+subsystem_vendor = 0x1458
+subsystem_device = 0x4148
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti GAMING"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40DF
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40C6
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x4100
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti Eagle"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40D2
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti Eagle OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40CA
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Eagle OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2786
+subsystem_vendor = 0x1458
+subsystem_device = 0x40ED
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti Eagle OC Rev 2"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40EC
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti Master"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40BB
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 4070 Ti ELITE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2782
+subsystem_vendor = 0x1458
+subsystem_device = 0x40C9
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti SUPER GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2705
+subsystem_vendor = 0x1458
+subsystem_device = 0x413C
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti SUPER AORUS MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2705
+subsystem_vendor = 0x1458
+subsystem_device = 0x4136
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4070 Ti SUPER Eagle OC ICE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2705
+subsystem_vendor = 0x1458
+subsystem_device = 0x414E
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4080 AERO OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2704
+subsystem_vendor = 0x1458
+subsystem_device = 0x40C5
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4080 Eagle OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2704
+subsystem_vendor = 0x1458
+subsystem_device = 0x40BE
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4080 SUPER GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2702
+subsystem_vendor = 0x1458
+subsystem_device = 0x4140
+address = 0x72
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4080 SUPER AERO OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2702
+subsystem_vendor = 0x1458
+subsystem_device = 0x4141
+address = 0x72
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4080 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2704
+subsystem_vendor = 0x1458
+subsystem_device = 0x40BC
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 4080 MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2704
+subsystem_vendor = 0x1458
+subsystem_device = 0x40BD
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4090 AERO OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2684
+subsystem_vendor = 0x1458
+subsystem_device = 0x40E4
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 4090 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2684
+subsystem_vendor = 0x1458
+subsystem_device = 0x40BF
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 4090 MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2684
+subsystem_vendor = 0x1458
+subsystem_device = 0x40C0
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 D MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2B87
+subsystem_vendor = 0x1458
+subsystem_device = 0x4188
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5080 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x4176
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5080 MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x4178
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5080 MASTER ICE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x418C
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5090 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2B87
+subsystem_vendor = 0x1458
+subsystem_device = 0x416F
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 MASTER"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x416E
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 MASTER ICE"
+controller = "fusion2_gpu"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x4199
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7600 GAMING OC 8G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7480
+subsystem_vendor = 0x1458
+subsystem_device = 0x240B
+address = 0x55
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7600 GAMING OC 8G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7480
+subsystem_vendor = 0x1458
+subsystem_device = 0x242B
+address = 0x55
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7600 XT GAMING OC 16G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7480
+subsystem_vendor = 0x1458
+subsystem_device = 0x2418
+address = 0x55
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6700 XT EAGLE 12G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73DF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2331
+address = 0x63
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6700 XT GAMING OC 12G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73DF
+subsystem_vendor = 0x1458
+subsystem_device = 0x232D
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6800 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73BF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2328
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6800 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73BF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2327
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6900 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73BF
+subsystem_vendor = 0x1458
+subsystem_device = 0x232C
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7700 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x747E
+subsystem_vendor = 0x1458
+subsystem_device = 0x2414
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7800 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x747E
+subsystem_vendor = 0x1458
+subsystem_device = 0x2413
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7900 GRE GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x744C
+subsystem_vendor = 0x1458
+subsystem_device = 0x2410
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7900 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x744C
+subsystem_vendor = 0x1458
+subsystem_device = 0x240C
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte Radeon RX 7900 XTX GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x744C
+subsystem_vendor = 0x1458
+subsystem_device = 0x240E
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte AORUS Radeon RX 7900 XTX ELITE 24G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x744C
+subsystem_vendor = 0x1458
+subsystem_device = 0x240D
+address = 0x71
+
+[[gpu]]
+name = "Gigabyte AORUS RX 6750 XT ELITE 12G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73DF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2407
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte Radeon RX 6750 XT GAMING OC 12G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73DF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2408
+address = 0x62
+
+[[gpu]]
+name = "Gigabyte AORUS RX 6900 XT MASTER rev 2.0"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73AF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2332
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte AORUS RX 6900 XT EXTREME WATERFORCE WB"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x73AF
+subsystem_vendor = 0x1458
+subsystem_device = 0x2333
+address = 0x70
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 XT GAMING OC 8G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2430
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 XT GAMING OC ICE 16G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2438
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 GRE GAMING OC 12G"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x242E
+address = 0x73
+verified = false
+note = "IDs from OpenRGB. Confirm on the developer's card with lspci -nn -vv and set verified = true."
+
+[[gpu]]
+name = "Gigabyte AORUS Radeon RX 9070 XT Elite"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2426
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 XT GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2424
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 XT GAMING OC ICE"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2437
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 GAMING OC"
+controller = "fusion2_gpu"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2425
+address = 0x73
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5060 Ti Aero OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2D04
+subsystem_vendor = 0x1458
+subsystem_device = 0x4192
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5060 Ti Gaming OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2D04
+subsystem_vendor = 0x1458
+subsystem_device = 0x4191
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Aero OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2F04
+subsystem_vendor = 0x1458
+subsystem_device = 0x4184
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Eagle OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2F04
+subsystem_vendor = 0x1458
+subsystem_device = 0x417D
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Eagle OC ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2F04
+subsystem_vendor = 0x1458
+subsystem_device = 0x4185
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Gaming OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2F04
+subsystem_vendor = 0x1458
+subsystem_device = 0x4174
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Ti Eagle OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2C05
+subsystem_vendor = 0x1458
+subsystem_device = 0x4180
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Ti Eagle OC ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2C05
+subsystem_vendor = 0x1458
+subsystem_device = 0x4182
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Ti Aero OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2C05
+subsystem_vendor = 0x1458
+subsystem_device = 0x417F
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5070 Ti Gaming OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2C05
+subsystem_vendor = 0x1458
+subsystem_device = 0x4181
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5080 Aero OC"
+controller = "fusion2_blackwell_gpu"
+layout = "single"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x4179
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5080 Gaming OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x4176
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5080 MASTER"
+controller = "fusion2_blackwell_gpu"
+layout = "aorus_master_5080"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x4178
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5080 XTREME WATERFORCE"
+controller = "fusion2_blackwell_gpu"
+layout = "aorus_waterforce"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x418A
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5080 XTREME WATERFORCE"
+controller = "fusion2_blackwell_gpu"
+layout = "waterforce"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x418B
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5080 MASTER ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "aorus_master_5080"
+vendor = 0x10DE
+device = 0x2C02
+subsystem_vendor = 0x1458
+subsystem_device = 0x418C
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5090 Gaming OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x416F
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5090 XTREME WATERFORCE"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x4171
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte GeForce RTX 5090 XTREME WATERFORCE WB"
+controller = "fusion2_blackwell_gpu"
+layout = "waterforce"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x4172
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 MASTER"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x416E
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 MASTER ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x10DE
+device = 0x2B85
+subsystem_vendor = 0x1458
+subsystem_device = 0x4199
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte AORUS GeForce RTX 5090 D V2 MASTER ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "aorus_master_5090d_v2_ice"
+vendor = 0x10DE
+device = 0x2B8C
+subsystem_vendor = 0x1458
+subsystem_device = 0x41CA
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 GAMING OC 8G"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2430
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 XT GAMING"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2434
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 XT GAMING OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2429
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9060 XT GAMING OC ICE 16G"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7590
+subsystem_vendor = 0x1458
+subsystem_device = 0x2438
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 GRE GAMING OC 12G"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x242E
+address = 0x75
+verified = false
+note = "IDs from OpenRGB. Confirm on the developer's card with lspci -nn -vv and set verified = true."
+
+[[gpu]]
+name = "Gigabyte AORUS Radeon RX 9070 XT Elite"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2426
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 XT GAMING OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2424
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 XT GAMING OC ICE"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2437
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 XT GAMING"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2431
+address = 0x75
+
+[[gpu]]
+name = "Gigabyte Radeon RX 9070 GAMING OC"
+controller = "fusion2_blackwell_gpu"
+layout = "gaming"
+vendor = 0x1002
+device = 0x7550
+subsystem_vendor = 0x1458
+subsystem_device = 0x2425
+address = 0x75
+

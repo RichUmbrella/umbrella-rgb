@@ -1,0 +1,617 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { Palette } from "std-widgets.slint";
+
+// Design tokens. Surfaces go from the back (window) to the front (raised),
+// each one step lighter in dark mode, with hairline borders between them.
+export global Theme {
+    in-out property <bool> dark: true;
+    // Set from Rust when the desktop asks for reduced motion.
+    in-out property <bool> reduce-motion: false;
+
+    out property <color> window: dark ? #0e0f11 : #e9ecf1;
+    out property <color> panel: dark ? #141518 : #f4f6f9;
+    out property <color> card: dark ? #191a1e : #ffffff;
+    out property <color> raised: dark ? #212227 : #f1f3f7;
+    out property <color> hover: dark ? #282a30 : #e7ebf1;
+    out property <color> line: dark ? #2b2d32 : #dde1e8;
+    out property <color> line-strong: dark ? #3a3c43 : #c6ccd6;
+    out property <color> text: dark ? #eceef1 : #14171c;
+    out property <color> text-2: dark ? #b4b8c0 : #3f4652;
+    out property <color> muted: dark ? #8b9099 : #5d6573;
+
+    // One accent, used for selection, sliders, toggles, primary buttons and focus rings.
+    out property <color> accent: dark ? #3cc4b4 : #0e8f84;
+    out property <color> accent-strong: dark ? #66d6c9 : #0b766d;
+    out property <color> on-accent: dark ? #062320 : #ffffff;
+    out property <color> accent-soft: accent.with-alpha(dark ? 0.14 : 0.12);
+
+    // Status colours; light-theme variants keep 4.5:1 contrast for small text.
+    out property <color> warn: dark ? #f0b04a : #8a5300;
+    out property <color> danger: dark ? #f06a6e : #b42318;
+    out property <color> ok: dark ? #45c98a : #1f7a4d;
+
+    out property <duration> fast: reduce-motion ? 0ms : 150ms;
+    out property <duration> medium: reduce-motion ? 0ms : 200ms;
+
+    // Type scale.
+    out property <length> title-size: 24px;
+    out property <length> heading-size: 15px;
+    out property <length> body-size: 14px;
+    out property <length> small-size: 13px;
+    out property <length> label-size: 11px;
+}
+
+// Shared tooltip state: any Tip writes here, the window draws the bubble.
+export global Tooltip {
+    // `pending` is what the pointer is over; the window copies it to `text` after a short delay.
+    in-out property <string> pending;
+    in-out property <string> text;
+    in-out property <length> x;
+    in-out property <length> y;
+}
+
+// Wrap any control to give it a tooltip.
+export component Tip inherits Rectangle {
+    in property <string> tip;
+    // The children sit inside the TouchArea so it still sees the hover when a button takes the pointer.
+    ta := TouchArea {
+        changed has-hover => {
+            if (self.has-hover) {
+                Tooltip.pending = root.tip;
+                Tooltip.text = "";
+                Tooltip.x = root.absolute-position.x + 4px;
+                Tooltip.y = root.absolute-position.y + root.height + 6px;
+            } else if (Tooltip.pending == root.tip) {
+                Tooltip.pending = "";
+                Tooltip.text = "";
+            }
+        }
+        // A layout so the Tip takes its child's size instead of stretching.
+        HorizontalLayout {
+            @children
+        }
+    }
+}
+
+export component Icon inherits Image {
+    in property <brush> tint: Theme.muted;
+    width: 18px;
+    height: 18px;
+    colorize: tint;
+    accessible-role: none;
+}
+
+// Focus ring drawn around a control when it has keyboard focus.
+component FocusRing inherits Rectangle {
+    in property <bool> show;
+    in property <length> radius: 8px;
+    x: -3px;
+    y: -3px;
+    border-radius: radius + 3px;
+    border-width: show ? 2px : 0px;
+    border-color: Theme.accent;
+}
+
+// Button with primary / secondary / ghost / danger looks.
+export component AButton inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <string> kind: "secondary";
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked;
+    property <bool> primary: kind == "primary";
+    property <bool> hovered: ta.has-hover && enabled;
+    min-height: compact ? 30px : 36px;
+    min-width: lay.preferred-width;
+    border-radius: 6px;
+    property <bool> outline: kind == "accent";
+    // Disabled buttons go neutral (never dimmed teal) so they read as unavailable, not broken.
+    background: !enabled ? (kind == "ghost" ? transparent : Theme.raised.with-alpha(0.6))
+        : primary ? (ta.pressed ? Theme.accent.darker(0.15) : (hovered ? Theme.accent-strong : Theme.accent))
+        : outline ? (ta.pressed ? Theme.accent.with-alpha(0.3) : (hovered ? Theme.accent.with-alpha(0.2) : transparent))
+        : kind == "ghost" ? (ta.pressed ? Theme.line : (hovered ? Theme.hover : transparent))
+        : (ta.pressed ? Theme.line : (hovered ? Theme.hover : Theme.raised));
+    border-width: !enabled ? 0px : (primary || kind == "ghost" ? 0px : 1px);
+    border-color: !enabled ? transparent : outline ? Theme.accent.with-alpha(hovered ? 1 : 0.6) : (hovered ? Theme.muted : Theme.line-strong);
+    animate background, border-color { duration: Theme.fast; }
+    transform-scale: ta.pressed && enabled ? 0.97 : 1;
+    animate transform-scale { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: text;
+    accessible-enabled: enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    property <color> fg: !enabled ? Theme.muted.with-alpha(0.7) : primary ? Theme.on-accent : outline ? Theme.accent : (kind == "danger" ? Theme.danger : Theme.text);
+    lay := HorizontalLayout {
+        padding-left: root.compact ? 10px : 14px;
+        padding-right: root.compact ? 10px : 14px;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px; source: root.icon; tint: root.fg; }
+        Text {
+            text: root.text;
+            color: root.fg;
+            font-size: root.compact ? Theme.small-size : 13.5px;
+            font-weight: root.primary ? 650 : 550;
+            vertical-alignment: center;
+        }
+    }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        // Without this the first click only takes focus and never reaches the TouchArea.
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 6px; }
+}
+
+// Square button showing only an icon. Always pass a label: it is the screen-reader name.
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> danger;
+    callback clicked;
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    background: active ? Theme.accent-soft : (ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : Theme.raised));
+    border-width: 1px;
+    border-color: active ? Theme.accent.with-alpha(0.6) : (ta.has-hover ? Theme.line-strong : Theme.line);
+    animate background, border-color { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        source: root.icon;
+        tint: root.active ? Theme.accent : (root.danger && ta.has-hover ? Theme.danger : Theme.text-2);
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 6px; }
+}
+
+// Slider with an accent fill. Arrow keys move it by 5, Home/End jump to the ends.
+export component ASlider inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 100;
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback released(float);
+    accessible-enabled: enabled;
+    property <float> frac: (value - minimum) / max(0.0001, maximum - minimum);
+    property <bool> active: ta.pressed || ta.has-hover || fs.has-focus;
+    min-width: 80px;
+    height: 24px;
+    accessible-role: slider;
+    accessible-label: label;
+    accessible-value: round(value);
+    accessible-value-minimum: minimum;
+    accessible-value-maximum: maximum;
+    accessible-value-step: 1;
+    accessible-action-increment => { root.step(5); }
+    accessible-action-decrement => { root.step(-5); }
+    function step(d: float) {
+        root.value = clamp(root.value + d, root.minimum, root.maximum);
+        root.released(root.value);
+    }
+    track := Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.line-strong;
+        if root.enabled: Rectangle {
+            x: 0;
+            width: parent.width * root.frac;
+            border-radius: 2px;
+            background: Theme.accent;
+        }
+    }
+    // A disabled slider is a plain neutral track with no thumb.
+    thumb := Rectangle {
+        visible: root.enabled;
+        property <length> size: root.active ? 18px : 16px;
+        x: root.frac * (root.width - 16px) + 8px - self.size / 2;
+        y: (root.height - self.size) / 2;
+        width: size;
+        height: size;
+        border-radius: size / 2;
+        background: Theme.dark ? #ffffff : #ffffff;
+        border-width: 4px;
+        border-color: Theme.accent;
+        animate width, height, x, y { duration: Theme.fast; }
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        function set-from(x: length) {
+            root.value = root.minimum + clamp((x - 8px) / (root.width - 16px), 0, 1) * (root.maximum - root.minimum);
+        }
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                self.set-from(self.mouse-x);
+                fs.focus();
+            }
+            if (e.kind == PointerEventKind.up) { root.released(root.value); }
+        }
+        moved => { if (self.pressed) { self.set-from(self.mouse-x); } }
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.step(5); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.step(-5); return accept; }
+            if (e.text == Key.Home) { root.step(-1000000); return accept; }
+            if (e.text == Key.End) { root.step(1000000); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 10px; }
+}
+
+// On/off switch with a label.
+export component AToggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled;
+    min-height: 30px;
+    opacity: enabled ? 1 : 0.5;
+    accessible-role: switch;
+    accessible-label: text;
+    accessible-checked: checked;
+    accessible-enabled: enabled;
+    accessible-action-default => { root.flip(); }
+    function flip() {
+        if (!root.enabled) { return; }
+        root.checked = !root.checked;
+        root.toggled();
+    }
+    HorizontalLayout {
+        spacing: 12px;
+        alignment: start;
+        track := Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 40px;
+            height: 22px;
+            border-radius: 11px;
+            background: root.checked ? (ta.has-hover ? Theme.accent-strong : Theme.accent) : (ta.has-hover ? Theme.line-strong : Theme.line);
+            border-width: root.checked ? 0px : 1px;
+            border-color: Theme.line-strong;
+            animate background { duration: Theme.fast; }
+            Rectangle {
+                x: root.checked ? parent.width - self.width - 3px : 3px;
+                y: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 8px;
+                background: root.checked ? Theme.on-accent : Theme.muted;
+                animate x, background { duration: Theme.fast; }
+            }
+            FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 11px; }
+        }
+        if root.text != "": Text { text: root.text; color: Theme.text; font-size: Theme.body-size; vertical-alignment: center; wrap: word-wrap; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.flip(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.flip(); return accept; }
+            reject
+        }
+    }
+}
+
+// Small square checkbox (no label; pass one for screen readers).
+export component ACheck inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> label;
+    callback toggled;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    background: checked ? Theme.accent : (ta.has-hover ? Theme.hover : Theme.raised);
+    border-width: checked ? 0px : 1.5px;
+    border-color: ta.has-hover ? Theme.muted : Theme.line-strong;
+    animate background { duration: Theme.fast; }
+    accessible-role: checkbox;
+    accessible-label: label;
+    accessible-checked: checked;
+    accessible-action-default => { root.flip(); }
+    function flip() {
+        root.checked = !root.checked;
+        root.toggled();
+    }
+    if root.checked: Icon { width: 14px; height: 14px; source: @image-url("icons/check.svg"); tint: Theme.on-accent; }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.flip(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.flip(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 5px; }
+}
+
+export component Card inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    // Set when a child (a list) should take the spare height.
+    in property <bool> fill;
+    background: Theme.card;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: 20px;
+        spacing: 14px;
+        alignment: root.fill ? LayoutAlignment.stretch : LayoutAlignment.start;
+        if root.title != "": VerticalLayout {
+            spacing: 4px;
+            Text { text: root.title; font-size: Theme.heading-size; font-weight: 650; color: Theme.text; accessible-role: text; }
+            if root.subtitle != "": Text { text: root.subtitle; color: Theme.muted; wrap: word-wrap; font-size: Theme.small-size; }
+        }
+        @children
+    }
+}
+
+export component PageHeader inherits VerticalLayout {
+    in property <string> title;
+    in property <string> subtitle;
+    spacing: 6px;
+    padding-bottom: 6px;
+    Text { text: root.title; font-size: Theme.title-size; font-weight: 600; color: Theme.text; accessible-role: text; }
+    if root.subtitle != "": Text { text: root.subtitle; color: Theme.text-2; wrap: word-wrap; font-size: Theme.body-size; }
+}
+
+// Small-caps section label above a group of controls. Pass the text in capitals.
+export component Label inherits Text {
+    color: Theme.muted;
+    font-size: Theme.label-size;
+    font-weight: 650;
+    letter-spacing: 1px;
+}
+
+// Coloured status pill: a dot and a short text.
+export component StatusPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.ok;
+    in property <bool> strong;
+    height: 26px;
+    // Hug the text; shrink (with an ellipsis) only when space runs out.
+    min-width: 44px;
+    preferred-width: pl.preferred-width;
+    max-width: pl.preferred-width;
+    horizontal-stretch: 0;
+    // A status light and its text; no capsule, so status doesn't read as a badge.
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    pl := HorizontalLayout {
+        padding-left: 2px;
+        padding-right: 2px;
+        spacing: 8px;
+        alignment: start;
+        Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 8px; height: 8px; border-radius: 4px;
+            background: root.tone;
+        }
+        Text { text: root.text; color: Theme.text; font-size: Theme.small-size; font-weight: 600; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+export component Swatch inherits Rectangle {
+    in property <color> value;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked;
+    width: 26px;
+    height: 26px;
+    border-radius: self.width / 2;
+    background: value;
+    border-width: 1px;
+    border-color: #80808060;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.clicked(); }
+    // Hover / focus ring around the swatch.
+    Rectangle {
+        x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px;
+        border-radius: self.width / 2;
+        border-width: root.active || fs.has-focus ? 2px : (ta.has-hover ? 2px : 0px);
+        border-color: root.active || fs.has-focus ? Theme.accent : Theme.line-strong;
+        animate border-width { duration: Theme.fast; }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+        mouse-cursor: pointer;
+    }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+}
+
+export component NavButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> active;
+    // Icon-only for narrow windows.
+    in property <bool> compact;
+    callback clicked;
+    height: 40px;
+    border-radius: 6px;
+    background: active ? Theme.accent-soft : (ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : transparent));
+    animate background { duration: Theme.fast; }
+    accessible-role: tab;
+    accessible-label: label;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding-left: root.compact ? 0px : 14px;
+        padding-right: 8px;
+        spacing: 12px;
+        alignment: root.compact ? center : start;
+        Icon { y: (parent.height - self.height) / 2; source: root.icon; tint: root.active ? Theme.accent : (ta.has-hover ? Theme.text : Theme.muted); }
+        if !root.compact: Text {
+            text: root.label;
+            color: root.active ? Theme.text : Theme.text-2;
+            vertical-alignment: center;
+            font-size: Theme.body-size;
+            font-weight: root.active ? 650 : 500;
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 6px; }
+}
+
+// A selectable tile with an (optionally animated) preview, used for effects and reactive modes.
+// `phase` runs 0..1 and drives the animation; pass `kind` to pick the preview style.
+export component Tile inherits Rectangle {
+    in property <string> label;
+    in property <string> hint;
+    in property <brush> art;
+    in property <string> anim: "slide";
+    in property <float> phase;
+    // Compact tiles show an icon and the hint instead of the art.
+    in property <image> icon;
+    in property <bool> compact;
+    in property <bool> active;
+    // Shorter tile for dense grids (Home).
+    in property <bool> small;
+    callback clicked;
+    height: compact ? 72px : small ? 84px : 118px;
+    min-width: 120px;
+    border-radius: 8px;
+    background: active ? Theme.accent.with-alpha(0.04) : (ta.has-hover ? Theme.hover : Theme.raised);
+    border-width: active ? 1.5px : 1px;
+    border-color: active ? Theme.accent : (ta.has-hover ? Theme.line-strong : Theme.line);
+    animate background, border-color { duration: Theme.fast; }
+    // Small press and hover motion; Theme.fast is 0 under reduced motion.
+    transform-scale: ta.pressed ? 0.98 : 1;
+    animate transform-scale { duration: Theme.fast; easing: ease-out; }
+    drop-shadow-blur: ta.has-hover ? 10px : 0px;
+    drop-shadow-offset-y: ta.has-hover ? 3px : 0px;
+    drop-shadow-color: #00000040;
+    animate drop-shadow-blur, drop-shadow-offset-y { duration: Theme.fast; easing: ease-out; }
+    accessible-role: button;
+    accessible-label: label + ". " + hint;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    if !root.compact: VerticalLayout {
+        padding: 8px;
+        padding-bottom: 10px;
+        spacing: 8px;
+        preview := Rectangle {
+            vertical-stretch: 1;
+            border-radius: 8px;
+            clip: true;
+            background: #05070a;
+            // Twice as wide as the tile; sliding it by one width loops seamlessly.
+            Rectangle {
+                x: root.anim == "slide" ? -parent.width * root.phase : 0px;
+                width: root.anim == "slide" ? parent.width * 2 : parent.width;
+                background: root.art;
+                opacity: root.anim == "breathe" ? 0.25 + 0.75 * (0.5 - 0.5 * cos(root.phase * 360deg)) : 1;
+            }
+            // A ring of lit cells spreading out from the centre columns.
+            if root.anim == "ripple": Rectangle {
+                for k in 24: Rectangle {
+                    property <float> d: abs(mod(k, 12) - 5.5) / 6;
+                    x: mod(k, 12) * (parent.width - 3px) / 12;
+                    y: floor(k / 12) * (parent.height - 3px) / 2;
+                    width: (parent.width - 3px) / 12 + 3px; height: (parent.height - 3px) / 2 + 3px;
+                    background: #7fe9ff;
+                    opacity: 0.08 + 0.92 * max(0, 1 - abs(d - root.phase) * 4) * (1 - 0.5 * root.phase);
+                }
+            }
+            if root.anim == "stars": Rectangle {
+                // One whole LED cell per star.
+                for k in 7: Rectangle {
+                    property <float> tw: 0.5 + 0.5 * sin((root.phase + k * 0.13) * 360deg * (1 + mod(k, 3)));
+                    x: mod(k * 5 + 1, 12) * (parent.width - 3px) / 12;
+                    y: mod(k, 2) * (parent.height - 3px) / 2;
+                    width: (parent.width - 3px) / 12 + 3px; height: (parent.height - 3px) / 2 + 3px;
+                    background: #ffffff;
+                    opacity: tw;
+                }
+            }
+            if root.anim == "none" && ta.has-hover: Rectangle {
+                x: (parent.width - 36px) / 2; y: (parent.height - 36px) / 2; width: 36px; height: 36px; border-radius: 18px;
+                background: #000000a0;
+                border-width: 1px; border-color: #ffffff40;
+                Icon { width: 16px; height: 16px; source: @image-url("icons/play.svg"); tint: #ffffff; }
+            }
+            // Gaps that cut the preview into two rows of LEDs, like the device drawings.
+            for k in 13: Rectangle { x: k * (parent.width - 3px) / 12; width: 3px; background: #05070a; }
+            for k in 3: Rectangle { y: k * (parent.height - 3px) / 2; height: 3px; background: #05070a; }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Text { text: root.label; color: Theme.text; font-weight: 600; font-size: root.small ? 13px : Theme.body-size; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
+            if root.active: Icon { y: (parent.height - self.height) / 2; width: 14px; height: 14px; source: @image-url("icons/check.svg"); tint: Theme.accent; }
+        }
+    }
+    if root.compact: HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 40px; height: 40px; border-radius: 10px;
+            background: Theme.accent-soft;
+            Icon { source: root.icon; tint: Theme.accent; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.label; color: Theme.text; font-weight: 600; font-size: Theme.body-size; overflow: elide; }
+            Text { text: root.hint; color: Theme.muted; font-size: Theme.small-size; overflow: elide; }
+        }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 8px; }
+}
+
+// Fades and lifts a page in when it appears.
+export component PageFade inherits Rectangle {
+    opacity: 0;
+    property <length> lift: 8px;
+    init => {
+        self.opacity = 1;
+        self.lift = 0px;
+    }
+    animate opacity, lift { duration: Theme.medium; easing: ease-out; }
+    Rectangle {
+        y: root.lift;
+        @children
+    }
+}
