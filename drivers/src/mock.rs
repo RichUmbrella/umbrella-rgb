@@ -147,8 +147,9 @@ pub fn devices_with(roles: &[umbrella_core::config::SlotRole]) -> Vec<Box<dyn Rg
         }
     }
     let hid = NullHid("/mock/hidraw-fusion2".into());
-    if let Ok(views) = crate::controllers::fusion2_usb::Fusion2Usb::open(Box::new(hid), "mock:mb".into(), "Motherboard", 0x5702, "mock:fusion2".into())
-        .and_then(|c| c.split(roles))
+    if let Ok(views) =
+        crate::controllers::fusion2_usb::Fusion2Usb::open(Box::new(hid), "mock:mb".into(), "Motherboard", 0x5702, "mock:fusion2".into())
+            .and_then(|c| c.split(roles))
     {
         v.extend(views.into_iter().map(|c| Box::new(c) as Box<dyn RgbController>));
     }

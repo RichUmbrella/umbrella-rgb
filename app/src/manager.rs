@@ -899,7 +899,8 @@ mod tests {
         assert!(m.finder_on);
         m.finder_end(&key, Some(&[3, 5]));
         assert!(!m.finder_on);
-        let fans: Vec<String> = m.devices.iter().filter(|d| d.info().id.starts_with("mock:mb:slot")).map(|d| d.info().name.clone()).collect();
+        let fans: Vec<String> =
+            m.devices.iter().filter(|d| d.info().id.starts_with("mock:mb:slot")).map(|d| d.info().name.clone()).collect();
         assert_eq!(fans, ["Fans 1", "Fans 2"]);
         m.set_slot_role(&key, 3, 1, "Front fans");
         m.set_slot_role(&key, 0, 2, "");

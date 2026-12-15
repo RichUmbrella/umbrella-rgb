@@ -503,7 +503,11 @@ impl Ctx {
             .ctrl
             .finder()
             .map(|(key, n)| {
-                m.slot_roles(&key, n).into_iter().enumerate().map(|(i, (role, name))| SlotItem { slot: i as i32, role, name: name.into() }).collect()
+                m.slot_roles(&key, n)
+                    .into_iter()
+                    .enumerate()
+                    .map(|(i, (role, name))| SlotItem { slot: i as i32, role, name: name.into() })
+                    .collect()
             })
             .unwrap_or_default();
         ui.set_slots(model(slots));
