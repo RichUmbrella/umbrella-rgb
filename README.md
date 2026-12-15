@@ -1,5 +1,7 @@
 # ☂ Umbrella RGB
 
+https://github.com/user-attachments/assets/de6a773b-f004-41bb-982d-cc9d52dc4176
+
 Open source RGB lighting control for Linux, written in Rust with a [Slint](https://slint.dev) interface, shipped as a single AppImage.
 
 - Native drivers for graphics cards, motherboards, memory, fans and peripherals.
