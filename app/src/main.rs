@@ -265,9 +265,11 @@ fn ram_setup(cli: &Cli, app_running: bool) -> anyhow::Result<()> {
         // The running app would overwrite the new settings when it saves its own.
         anyhow::bail!("Quit Umbrella RGB first (tray icon → Quit), then run this again.");
     }
-    let other_program_open = std::fs::read_dir("/proc").into_iter().flatten().flatten().any(|e| {
-        std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim().eq_ignore_ascii_case("openrgb"))
-    });
+    let other_program_open = std::fs::read_dir("/proc")
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|e| std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim().eq_ignore_ascii_case("openrgb")));
     if other_program_open {
         anyhow::bail!("Another RGB program (OpenRGB) is running. Close it first: two programs on one bus corrupt each other.");
     }
