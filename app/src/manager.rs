@@ -661,6 +661,15 @@ impl Manager {
         }
     }
 
+    /// Send every device's look again, for lights that reset themselves shortly after boot.
+    pub fn reapply(&mut self) {
+        if self.all_off {
+            self.set_all_off(true);
+        } else if matches!(self.running, Running::Nothing) {
+            (0..self.devices.len()).for_each(|i| self.write_state(i));
+        }
+    }
+
     /// Put back the look saved by `save_last_session`, including "All lights off".
     pub fn restore_last_session(&mut self) {
         if !self.last_session.devices.is_empty() {
@@ -887,6 +896,19 @@ mod tests {
         assert_eq!(m.brightness, 40);
         assert!(m.all_off);
         assert!(m.devices.iter().all(|d| d.state.colors.iter().all(|&c| c == red)));
+    }
+
+    #[test]
+    fn fan_views_show_the_same_unsynced_frame() {
+        let (_t, mut m) = mgr();
+        let mb = m.devices.iter().position(|d| d.info().id == "mock:mb").unwrap();
+        let key = m.finder_of(mb).unwrap().0;
+        m.set_slot_role(&key, 5, 1, "");
+        m.set_slot_role(&key, 6, 1, "");
+        m.set_effect(Some(EffectConfig { synced: false, ..EffectConfig::new(umbrella_core::EffectKind::Rainbow) }));
+        m.tick();
+        let frame = |id: &str| m.last_frame(m.device_index(id).unwrap()).unwrap().to_vec();
+        assert_eq!(frame("mock:mb:slot6"), frame("mock:mb:slot7"));
     }
 
     #[test]

@@ -256,9 +256,19 @@ pub fn build_info(id: String, name: &str, location: String, match_key: Option<St
         modes: modes(layout),
         physical_x: 0.5,
         physical_y: 0.55,
-        // 0x12 accepts ~9 writes/s; Direct (0x16) is faster. Hardware-mode
-        // changes are also spaced by the app's throttle.
-        min_write_interval_ms: 40,
+        // 0x12 accepts ~9 writes/s; Direct (0x16) is faster. Gaming-layout effect
+        // frames use 0x12 (see held_mode), so they are spaced for it.
+        min_write_interval_ms: if layout == Layout::Gaming { 112 } else { 40 },
+    }
+}
+
+/// OpenRGB: Gaming-layout cards "dont maintain the colors" in Direct (0x16), so on an
+/// RX 9070 GRE every effect frame blinks back off. Static (0x12) holds them.
+fn held_mode(layout: Layout, mode: u8) -> u8 {
+    if layout == Layout::Gaming && mode == MODE_DIRECT {
+        MODE_STATIC
+    } else {
+        mode
     }
 }
 
@@ -303,7 +313,7 @@ impl RgbController for Fusion2Blackwell {
     fn apply(&mut self, s: &DeviceState) -> Result<(), DriverError> {
         let m = mode_of(&self.info, s).clone();
         let off = m.value == MODE_OFF;
-        let mode = if off { MODE_STATIC } else { m.value as u8 };
+        let mode = if off { MODE_STATIC } else { held_mode(self.proto.layout, m.value as u8) };
         let base = ZoneConfig {
             brightness: if off {
                 BRIGHTNESS_MIN as u8
@@ -324,7 +334,7 @@ impl RgbController for Fusion2Blackwell {
     fn set_leds(&mut self, colors: &[Rgb]) -> Result<(), DriverError> {
         let base = ZoneConfig { brightness: BRIGHTNESS_MAX as u8, speed: 3, ..Default::default() };
         let leds = self.zone_leds(colors);
-        let pkts = self.proto.update(MODE_DIRECT, base, None, &leds);
+        let pkts = self.proto.update(held_mode(self.proto.layout, MODE_DIRECT), base, None, &leds);
         self.send(&pkts)
     }
 
@@ -413,6 +423,14 @@ mod tests {
         assert!(Protocol::identify_ok(&[1, 2, 1, 0]));
         assert!(Protocol::identify_ok(&[1, 1, 1, 0x10]));
         assert!(!Protocol::identify_ok(&[0xAB, 0x10, 0x52, 0x07]));
+    }
+
+    #[test]
+    fn gaming_layout_holds_effect_frames_in_static() {
+        assert_eq!(held_mode(Layout::Gaming, MODE_DIRECT), MODE_STATIC);
+        assert_eq!(held_mode(Layout::Gaming, MODE_BREATHING), MODE_BREATHING);
+        assert_eq!(held_mode(Layout::Single, MODE_DIRECT), MODE_DIRECT);
+        assert_eq!(build_info("g".into(), "g", String::new(), None, Layout::Gaming).min_write_interval_ms, 112);
     }
 
     #[test]

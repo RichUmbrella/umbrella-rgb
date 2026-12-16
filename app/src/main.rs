@@ -376,7 +376,19 @@ pub(crate) fn start_backend(cli: &Cli) -> Arc<Mutex<Manager>> {
         (None, "Temperature") => m.set_reactive(Some(Reactive::temperature(m.settings.temperature.clone()))),
         _ => {}
     }
+    let gen0 = m.generation;
     let m = Arc::new(Mutex::new(m));
+    // shortcut: fixed 10 s delay; the GPU went back to white after a write at login
+    // (2026-12-16). Upgrade to a readiness check if a device needs one.
+    let m2 = m.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(10));
+        let mut g = m2.lock();
+        // Skip if the user already changed something: that was written just now.
+        if g.generation == gen0 {
+            g.reapply();
+        }
+    });
     spawn_effects(m.clone());
     system::spawn_automation(m.clone());
     if !cli.mock {

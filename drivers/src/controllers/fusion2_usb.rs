@@ -229,6 +229,12 @@ impl Fusion2Usb {
         for p in &init[1..] {
             dev.send_feature(p)?;
         }
+        // Let the ARGB headers run hardware effects: clear every "builtin effect
+        // disabled" bit (OpenRGB SetStripBuiltinEffectState(hdr, true) for each
+        // header). Firmware sets these at power-on, and effect writes are ignored
+        // while they are set. OpenRGB sleeps 50 ms after this report.
+        dev.send_feature(&cc(0x32, 0, 0))?;
+        std::thread::sleep(std::time::Duration::from_millis(50));
         let slots: Vec<usize> = (0..SLOTS).collect();
         let info = DeviceInfo {
             id,
@@ -245,7 +251,9 @@ impl Fusion2Usb {
             // Pacing is done by the shared Hub (APPLY_GAP), not per view.
             min_write_interval_ms: 0,
         };
-        let hub = Hub { dev, pid, slots: [(EFFECT_STATIC, 0, 255, Rgb::BLACK); SLOTS], pending: 0, last_apply: None };
+        // The init sequence ended with an apply; the next one must respect the gap.
+        let hub =
+            Hub { dev, pid, slots: [(EFFECT_STATIC, 0, 255, Rgb::BLACK); SLOTS], pending: 0, last_apply: Some(std::time::Instant::now()) };
         Ok(Fusion2Usb { info, hub: Arc::new(Mutex::new(hub)), slots, key: match_key })
     }
 
@@ -264,7 +272,9 @@ impl Fusion2Usb {
             info.match_key = Some(format!("{}:slot{}", self.key, r.slot + 1));
             info.name = if r.name.trim().is_empty() { format!("Fans (LED {})", r.slot + 1) } else { r.name.clone() };
             info.kind = DeviceType::Fan;
-            info.zones = slot_zones(&[r.slot]);
+            // A fan view is its own device: its light sits at the centre, so every
+            // fan view runs the same frame of a per-device effect.
+            info.zones = vec![Zone::single_at(&format!("LED {}", r.slot + 1), 0.5, 0.5)];
             out.push(Fusion2Usb { info, hub: self.hub.clone(), slots: vec![r.slot], key: self.key.clone() });
         }
         let rest: Vec<usize> = self.slots.iter().copied().filter(|i| !mine.iter().any(|r| r.slot == *i)).collect();
@@ -373,9 +383,14 @@ mod tests {
         let c = Fusion2Usb::open(Box::new(Shared(log.clone(), "/mock".into())), "f2".into(), "Board", 0x5702, "key".into()).unwrap();
         let role = |slot, name: &str, hidden| SlotRole { device: "key".into(), slot, name: name.into(), hidden };
         let roles = [role(3, "Front fans", false), role(6, "", true), SlotRole { device: "other".into(), ..role(0, "x", true) }];
+        // Open enabled the headers' hardware effects, and its apply starts the gap.
+        assert!(log.lock().iter().any(|p| p[..3] == [REPORT_ID, 0x32, 0]));
         log.lock().clear();
         let mut v = c.split(&roles).unwrap();
-        // Deleted slot 6 was written static black, then applied.
+        // Deleted slot 6 was written static black; its apply waits out the gap after init's apply.
+        assert_eq!(log.lock().len(), 1);
+        std::thread::sleep(APPLY_GAP);
+        v[0].flush().unwrap();
         let sent = log.lock().clone();
         assert_eq!(sent.len(), 2);
         assert_eq!(&sent[0][..2], &[REPORT_ID, 0x26]);
