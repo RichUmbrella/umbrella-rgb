@@ -67,6 +67,34 @@ pub fn scan_i2c(adapters: &[I2cAdapter], t: &DeviceTables, open: &dyn Fn(&I2cAda
     hits
 }
 
+/// A memory controller address that answered on a motherboard SMBus, with
+/// every table controller that uses that address.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RamHit {
+    pub bus: u32,
+    pub address: u8,
+    pub controllers: Vec<String>,
+}
+
+/// `umbrella-rgb ram-setup`: read-only probe of the memory addresses in the
+/// SMBus table, on motherboard SMBus hosts only. Nothing is written.
+pub fn scan_ram(adapters: &[I2cAdapter], t: &DeviceTables, open: &dyn Fn(&I2cAdapter) -> Option<Arc<dyn I2cBus>>) -> Vec<RamHit> {
+    let addrs: BTreeSet<u8> = t.smbus.iter().flat_map(|e| e.addresses.iter().copied()).collect();
+    let mut hits = Vec::new();
+    for a in adapters.iter().filter(|a| a.is_smbus_host()) {
+        let Some(bus) = open(a) else { continue };
+        for &address in &addrs {
+            if I2cProbe::new(bus.clone(), address).responds() {
+                let mut controllers: Vec<String> =
+                    t.smbus.iter().filter(|e| e.addresses.contains(&address)).map(|e| e.controller.clone()).collect();
+                controllers.dedup();
+                hits.push(RamHit { bus: a.number, address, controllers });
+            }
+        }
+    }
+    hits
+}
+
 /// `umbrella-rgb gpu-info`: PCI IDs of every graphics card, in the form the
 /// device table wants, plus its I2C adapters. No bus access at all.
 pub fn gpu_info(sysfs: &Path, dev: &Path, t: &DeviceTables) -> String {
@@ -191,6 +219,30 @@ mod tests {
         assert_eq!(hits[0].address, 0x75);
         assert!(bus.writes().is_empty());
         assert!(bus.ops().iter().all(|o| known_addresses(&t).contains(&o.addr())));
+    }
+
+    #[test]
+    fn ram_scan_is_read_only_and_names_candidates() {
+        let t = DeviceTables::builtin();
+        let adapters = vec![
+            I2cAdapter { dev_path: "/dev/i2c-1".into(), number: 1, name: "SMBus PIIX4 adapter port 0 at 0b00".into(), pci_slot: None },
+            I2cAdapter { dev_path: "/dev/i2c-9".into(), number: 9, name: "AMDGPU DM i2c OEM bus".into(), pci_slot: None },
+        ];
+        // 0x50 is an SPD EEPROM: not on the memory list, so never touched.
+        let bus = Arc::new(MockI2cBus::new("smbus", &[0x50, 0x5A, 0x61, 0x71]));
+        let b2 = bus.clone();
+        let hits = scan_ram(&adapters, &t, &|a| a.is_smbus_host().then(|| b2.clone() as Arc<dyn I2cBus>));
+        let got: Vec<_> = hits.iter().map(|h| (h.bus, h.address, h.controllers.join(","))).collect();
+        assert_eq!(
+            got,
+            vec![
+                (1, 0x5A, "corsair_vengeance,kingston_fury".to_string()), // shared range: the user must choose
+                (1, 0x61, "kingston_fury".to_string()),                   // Kingston Fury DDR5
+                (1, 0x71, "ene_dram".to_string()),
+            ]
+        );
+        assert!(bus.writes().is_empty());
+        assert!(bus.ops().iter().all(|o| o.addr() != 0x50));
     }
 
     #[test]

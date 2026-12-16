@@ -3251,7 +3251,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openrgb-client"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "log",
  "thiserror 2.0.21",
@@ -4791,7 +4791,7 @@ dependencies = [
 
 [[package]]
 name = "umbrella-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "log",
  "serde",
@@ -4802,7 +4802,7 @@ dependencies = [
 
 [[package]]
 name = "umbrella-drivers"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "libc",
  "log",
@@ -4816,7 +4816,7 @@ dependencies = [
 
 [[package]]
 name = "umbrella-rgb"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "clap",

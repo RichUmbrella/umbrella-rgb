@@ -1,6 +1,6 @@
 # ☂ Umbrella RGB
 
-https://github.com/user-attachments/assets/de6a773b-f004-41bb-982d-cc9d52dc4176
+https://github.com/user-attachments/assets/77ca0561-04dc-40d3-86b0-8cd84c8fe2e3
 
 Open source RGB lighting control for Linux, written in Rust with a [Slint](https://slint.dev) interface, shipped as a single AppImage.
 
@@ -113,14 +113,15 @@ Writing to the wrong I2C address on a graphics card or memory bus can damage fir
 
 ### Memory (RAM)
 
-RAM controllers can't be identified without writing a register pointer first, so memory lighting is off until you turn it on in Settings **and** tell the app which kit you have. Run the Unknown device helper to see which known addresses answer on your SMBus, then:
+Memory lighting is off until you set it up. Quit Umbrella RGB, then run one command:
 
 ```sh
-umbrella-rgb ram-add ene_dram 1 0x71     # controller, /dev/i2c-N bus number, address
-umbrella-rgb ram-list
+./Umbrella_RGB-*-x86_64.AppImage ram-setup     # or: umbrella-rgb ram-setup
 ```
 
-Driving RAM through OpenRGB is a safe alternative.
+It runs the hardware access setup if that hasn't been done, checks the motherboard SMBus with read-only probes at the known memory addresses, adds every kit it finds and turns memory lighting on. Nothing is written to your memory while it looks. Corsair Vengeance RGB and Kingston Fury DDR4 use the same addresses, so if a kit answers there it asks which one you have. Then start Umbrella RGB.
+
+If no SMBus is found on an AMD board, see [Kernel parameters](#kernel-parameters). To add a kit by hand instead: `umbrella-rgb ram-add ene_dram 1 0x71` (controller, `/dev/i2c-N` bus number, address); `umbrella-rgb ram-list` shows what is set up.
 
 ## Using it
 

@@ -4,7 +4,7 @@ resolver = "2"
 members = ["core", "drivers", "openrgb-client", "app"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 license = "GPL-2.0-or-later"
 repository = "https://github.com/RichUmbrella/umbrella-rgb"

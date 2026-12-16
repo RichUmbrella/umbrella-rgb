@@ -15,6 +15,7 @@ mod ui;
 use clap::{Parser, Subcommand};
 use manager::Manager;
 use parking_lot::Mutex;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 use umbrella_core::config::{ConfigStore, RamKit};
@@ -72,6 +73,10 @@ enum Cmd {
     /// Tell Umbrella RGB which memory kit is installed: CONTROLLER BUS ADDRESS,
     /// e.g. `ram-add ene_dram 1 0x71`. Needed before any memory lighting.
     RamAdd { controller: String, bus: u32, address: String },
+    /// Find memory (RAM) lighting and set it up in one go: runs the hardware
+    /// access setup if needed, scans the motherboard SMBus read-only at known
+    /// addresses, adds the kits it finds and turns memory lighting on.
+    RamSetup,
     /// List configured memory kits.
     RamList,
     /// Remove a configured memory kit by its number from ram-list.
@@ -230,6 +235,7 @@ fn run_cli(cli: &Cli, cmd: &Cmd) -> anyhow::Result<()> {
             st.save_settings(&s)?;
             println!("Added. Turn on memory lighting in Settings, then rescan.");
         }
+        Cmd::RamSetup => ram_setup(cli, remote.is_some())?,
         Cmd::RamList => {
             for (i, k) in store(cli).load_settings()?.ram_kits.iter().enumerate() {
                 println!("{i}: {} on /dev/i2c-{} at 0x{:02X}", k.controller, k.bus, k.address);
@@ -245,6 +251,100 @@ fn run_cli(cli: &Cli, cmd: &Cmd) -> anyhow::Result<()> {
         }
         Cmd::Service => run_service(cli)?,
     }
+    Ok(())
+}
+
+fn ram_setup(cli: &Cli, app_running: bool) -> anyhow::Result<()> {
+    use std::io::{BufRead, IsTerminal, Write};
+    use umbrella_drivers::i2c::{I2cBus, LinuxI2cBus};
+    use umbrella_drivers::pci::{enumerate_i2c, I2cAdapter};
+    if cli.mock {
+        anyhow::bail!("ram-setup needs real hardware.");
+    }
+    if app_running {
+        // The running app would overwrite the new settings when it saves its own.
+        anyhow::bail!("Quit Umbrella RGB first (tray icon → Quit), then run this again.");
+    }
+    let other_program_open = std::fs::read_dir("/proc").into_iter().flatten().flatten().any(|e| {
+        std::fs::read_to_string(e.path().join("comm")).is_ok_and(|c| c.trim().eq_ignore_ascii_case("openrgb"))
+    });
+    if other_program_open {
+        anyhow::bail!("Another RGB program (OpenRGB) is running. Close it first: two programs on one bus corrupt each other.");
+    }
+    let t = umbrella_drivers::DeviceTables::builtin();
+    let open = |a: &I2cAdapter| LinuxI2cBus::open(&a.dev_path, &a.name).ok().map(|b| Arc::new(b) as Arc<dyn I2cBus>);
+    let smbus = || enumerate_i2c("/sys".as_ref(), "/dev".as_ref()).into_iter().filter(|a| a.is_smbus_host()).collect::<Vec<_>>();
+    // Adapters show in sysfs even before i2c-dev is loaded; only opening them needs the setup.
+    let mut adapters = smbus();
+    if adapters.is_empty() {
+        for h in permissions::kernel_hints("/sys".as_ref(), &std::fs::read_to_string("/proc/cmdline").unwrap_or_default()) {
+            eprintln!("{h}");
+        }
+        anyhow::bail!("No motherboard SMBus was found, so memory lighting can't be reached yet.");
+    }
+    if !adapters.iter().any(|a| open(a).is_some()) {
+        println!("Setting up hardware access (you may be asked for your password)…");
+        println!("{}", permissions::run_setup(&t, true).map_err(anyhow::Error::msg)?);
+        adapters = smbus();
+    }
+    if !adapters.iter().any(|a| open(a).is_some()) {
+        anyhow::bail!("No permission to open the SMBus yet. Log out and back in, then run `umbrella-rgb ram-setup` again.");
+    }
+    let hits = umbrella_drivers::unknown::scan_ram(&adapters, &t, &open);
+    if hits.is_empty() {
+        anyhow::bail!(
+            "No memory lighting controller answered at a known address. If your kit is not under Supported devices, \
+             run `umbrella-rgb report` and open an issue."
+        );
+    }
+    let name = |c: &str, addr: u8| {
+        t.smbus.iter().find(|e| e.controller == c && e.addresses.contains(&addr)).map(|e| e.name.clone()).unwrap_or_else(|| c.into())
+    };
+    let st = store(cli);
+    let mut s = st.load_settings()?;
+    // Modules of one kit share a range, so one answer covers them all.
+    let mut chosen: HashMap<Vec<String>, String> = HashMap::new();
+    for h in hits {
+        let controller = match h.controllers.as_slice() {
+            [one] => one.clone(),
+            many => match chosen.get(many) {
+                Some(c) => c.clone(),
+                None => {
+                    // These kits can't be told apart without writing to them, so ask.
+                    if !std::io::stdin().is_terminal() {
+                        anyhow::bail!(
+                            "A memory kit answered at 0x{:02X}, which more than one kit uses. Run this in a terminal to choose, \
+                             or add it with `umbrella-rgb ram-add <kit> {} 0x{:02X}`.",
+                            h.address,
+                            h.bus,
+                            h.address
+                        );
+                    }
+                    println!("A memory kit answered at 0x{:02X}. Which one do you have?", h.address);
+                    for (i, c) in many.iter().enumerate() {
+                        println!("  {}) {}", i + 1, name(c, h.address));
+                    }
+                    print!("Number: ");
+                    std::io::stdout().flush()?;
+                    let mut line = String::new();
+                    std::io::stdin().lock().read_line(&mut line)?;
+                    let i: usize = line.trim().parse().unwrap_or(0);
+                    let Some(c) = i.checked_sub(1).and_then(|i| many.get(i)) else { anyhow::bail!("No kit chosen; nothing changed.") };
+                    chosen.insert(many.to_vec(), c.clone());
+                    c.clone()
+                }
+            },
+        };
+        if s.ram_kits.iter().any(|k| k.bus == h.bus && k.address == h.address) {
+            println!("Already set up: {} on /dev/i2c-{} at 0x{:02X}", name(&controller, h.address), h.bus, h.address);
+            continue;
+        }
+        println!("Found {} on /dev/i2c-{} at 0x{:02X}", name(&controller, h.address), h.bus, h.address);
+        s.ram_kits.push(RamKit { controller, bus: h.bus, address: h.address });
+    }
+    s.smbus_ram_enabled = true;
+    st.save_settings(&s)?;
+    println!("Memory lighting is on. Start Umbrella RGB to control it.");
     Ok(())
 }
 
