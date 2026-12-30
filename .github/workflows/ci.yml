@@ -15,8 +15,7 @@ env:
 
 jobs:
   check:
-    # Oldest supported glibc: binaries built here run on Ubuntu 22.04+, Fedora, Arch.
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -40,15 +39,20 @@ jobs:
 
   appimage:
     needs: check
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
+    # Oldest supported glibc: binaries built here run on Ubuntu 22.04+, Fedora, Arch.
+    # A container, because GitHub is retiring its own 22.04 machines.
+    container: ubuntu:22.04
     steps:
+      - name: System packages
+        run: |
+          apt-get update
+          apt-get install -y build-essential ca-certificates clang curl desktop-file-utils file git \
+            libclang-dev libegl1 libfontconfig1-dev libgl1 libgl1-mesa-dri libudev-dev libx11-xcb1 \
+            libxcursor1 libxi6 libxkbcommon-dev libxkbcommon-x11-0 libxrandr2 pkg-config xauth xvfb
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: System packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb
       - name: Build AppImage
         run: scripts/build-appimage.sh
       - name: Smoke test (mock devices, virtual display)
