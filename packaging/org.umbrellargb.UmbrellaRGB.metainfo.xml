@@ -11,5 +11,5 @@
   </description>
   <launchable type="desktop-id">umbrella-rgb.desktop</launchable>
   <url type="homepage">https://github.com/RichUmbrella/umbrella-rgb</url>
-  <releases><release version="0.1.0" date="2026-12-15"/></releases>
+  <releases><release version="0.2.0" date="2026-12-30"/><release version="0.1.0" date="2026-12-15"/></releases>
 </component>
