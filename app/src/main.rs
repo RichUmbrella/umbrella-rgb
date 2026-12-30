@@ -167,11 +167,7 @@ fn run_cli(cli: &Cli, cmd: &Cmd) -> anyhow::Result<()> {
             Some(r) => r.call::<_, ()>("ApplyPreset", &(name.as_str(),)).map_err(anyhow::Error::msg)?,
             None => {
                 let mut m = local_manager(cli);
-                let p = m
-                    .all_presets()
-                    .into_iter()
-                    .find(|p| p.name.eq_ignore_ascii_case(name))
-                    .ok_or_else(|| anyhow::anyhow!("no preset '{name}'"))?;
+                let p = m.find_preset(name).ok_or_else(|| anyhow::anyhow!("no preset '{name}'"))?;
                 m.apply_preset(&p, &[]);
             }
         },
@@ -355,7 +351,7 @@ pub(crate) fn start_backend(cli: &Cli) -> Arc<Mutex<Manager>> {
     let mut m = Manager::new(store(cli), cli.mock);
     m.scan();
     // Read before the profile restore, which resets them.
-    let (last_effect, last_reactive) = (m.settings.last_effect.clone(), m.settings.last_reactive.clone());
+    let (last_effect, last_reactive, all_off) = (m.settings.last_effect.clone(), m.settings.last_reactive.clone(), m.settings.all_off);
     if m.settings.restore_on_start {
         if let Some(p) = m.settings.last_profile.clone() {
             if let Err(e) = m.apply_profile(&p) {
@@ -364,17 +360,14 @@ pub(crate) fn start_backend(cli: &Cli) -> Arc<Mutex<Manager>> {
         }
         // Then what was on screen when the app last ran, which may differ from the profile.
         m.restore_last_session();
-    }
-    // Resume what was running last. Screen modes are left off: they would ask
-    // for screen access every time the app starts.
-    use crate::reactive::{AudioStyle, Reactive};
-    let color = m.settings.recent_colors.first().copied().unwrap_or(umbrella_core::Rgb::WHITE);
-    match (last_effect, last_reactive.as_str()) {
-        (Some(fx), _) => m.set_effect(Some(fx)),
-        (None, "Music spectrum") => m.set_reactive(Some(Reactive::audio(AudioStyle::Spectrum, color, m.settings.audio_gain))),
-        (None, "Music beat") => m.set_reactive(Some(Reactive::audio(AudioStyle::BeatPulse, color, m.settings.audio_gain))),
-        (None, "Temperature") => m.set_reactive(Some(Reactive::temperature(m.settings.temperature.clone()))),
-        _ => {}
+        // Then what was running, which clears "All off", so that comes last.
+        match last_effect {
+            Some(fx) => m.set_effect(Some(fx)),
+            None => m.resume_reactive(&last_reactive),
+        }
+        if all_off {
+            m.set_all_off(true);
+        }
     }
     let gen0 = m.generation;
     let m = Arc::new(Mutex::new(m));
@@ -429,11 +422,7 @@ fn spawn_hotplug(m: Arc<Mutex<Manager>>) {
                 std::thread::sleep(Duration::from_millis(800));
                 while rx.try_recv().is_ok() {}
                 log::info!("device {} ({}) → rescanning", ev.action, ev.subsystem);
-                let mut g = m.lock();
-                g.scan();
-                if let Some(p) = g.active_profile.clone() {
-                    let _ = g.apply_profile(&p);
-                }
+                m.lock().rescan();
             }
         })
         .expect("spawn hotplug thread");
@@ -462,7 +451,7 @@ fn run_service(cli: &Cli) -> anyhow::Result<()> {
     // Save the look, then drop the controllers so deferred writes are sent (see ui::run).
     let mut g = m.lock();
     g.save_last_session();
-    g.devices.clear();
+    g.close();
     drop(g);
     Ok(())
 }

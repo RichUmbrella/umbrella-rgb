@@ -56,10 +56,7 @@ pub struct Reactive {
 impl Drop for Reactive {
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
-        if let Some(mut c) = self.child.lock().take() {
-            let _ = c.kill();
-            let _ = c.wait();
-        }
+        reap(&self.child);
     }
 }
 
@@ -101,7 +98,7 @@ impl Reactive {
         }
     }
 
-    pub fn render(&self, canvas: &Canvas, _t: f32, out: &mut [Vec<Rgb>]) {
+    pub fn render(&self, canvas: &Canvas, _t: f64, out: &mut [Vec<Rgb>]) {
         match &self.source {
             Source::Audio { style, color, data } => {
                 let d = data.lock();
@@ -150,7 +147,14 @@ impl Reactive {
         let stop = Arc::new(AtomicBool::new(false));
         let child = Arc::new(Mutex::new(None));
         let (d2, s2, c2) = (data.clone(), stop.clone(), child.clone());
-        std::thread::spawn(move || audio_worker(d2, s2, c2, gain));
+        std::thread::spawn(move || {
+            // The recorder exits when the sound server restarts: start it again.
+            while !s2.load(Ordering::Relaxed) {
+                audio_worker(&d2, &s2, &c2, gain);
+                reap(&c2);
+                std::thread::sleep(Duration::from_secs(2));
+            }
+        });
         Reactive { source: Source::Audio { style, color, data }, stop, child }
     }
 
@@ -176,8 +180,18 @@ impl Reactive {
             if let Err(e) = screen_worker(&d2, &s2, &c2) {
                 d2.lock().status = e;
             }
+            reap(&c2);
         });
         Reactive { source: Source::Screen { style, data }, stop, child }
+    }
+}
+
+/// Stop the capture program. Workers call this at their end: one that was
+/// still starting when the mode was dropped would otherwise run forever.
+fn reap(child: &Mutex<Option<Child>>) {
+    if let Some(mut c) = child.lock().take() {
+        let _ = c.kill();
+        let _ = c.wait();
     }
 }
 
@@ -207,7 +221,7 @@ fn spawn_capture() -> Option<Child> {
         .ok()
 }
 
-fn audio_worker(data: Arc<Mutex<AudioData>>, stop: Arc<AtomicBool>, child: Arc<Mutex<Option<Child>>>, gain: f32) {
+fn audio_worker(data: &Mutex<AudioData>, stop: &AtomicBool, child: &Mutex<Option<Child>>, gain: f32) {
     let Some(mut c) = spawn_capture() else {
         data.lock().status = "Audio capture needs PipeWire (pw-record) or PulseAudio (parec).".into();
         return;

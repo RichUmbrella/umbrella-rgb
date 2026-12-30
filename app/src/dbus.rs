@@ -45,7 +45,7 @@ impl Service {
 
     fn apply_preset(&self, name: &str) -> zbus::fdo::Result<()> {
         let mut m = self.m.lock();
-        let p = m.all_presets().into_iter().find(|p| p.name.eq_ignore_ascii_case(name)).ok_or_else(|| fail("no such preset"))?;
+        let p = m.find_preset(name).ok_or_else(|| fail("no such preset"))?;
         m.apply_preset(&p, &[]);
         Ok(())
     }

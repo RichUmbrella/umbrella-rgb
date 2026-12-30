@@ -3,11 +3,11 @@
 //! profiles, runs the effects loop, and turns hardware errors into messages.
 
 use crate::openrgb_backend;
-use crate::reactive::Reactive;
+use crate::reactive::{AudioStyle, Reactive};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
-use umbrella_core::config::{ConfigStore, Settings, SlotRole};
+use umbrella_core::config::{ConfigStore, ProcessRule, ScheduleRule, Settings, SlotRole};
 use umbrella_core::{builtin_presets, Canvas, ColorMode, DeviceInfo, DeviceState, EffectConfig, Look, Preset, Profile, Rgb};
 use umbrella_drivers::detect::{DetectOptions, Note, NoteLevel, RamModule};
 use umbrella_drivers::{DeviceTables, RgbController, Throttle};
@@ -20,13 +20,35 @@ pub struct Managed {
     /// When true, software effects skip this device (it keeps its own mode).
     pub excluded_from_effects: bool,
     last_keepalive: Instant,
+    /// The state still has to be sent: the device was written a moment ago, or the write failed.
+    dirty: bool,
+    failed_writes: u8,
+    flush_failed: bool,
+}
+
+/// What was on before automation switched profiles.
+pub struct Remembered {
+    look: Profile,
+    reactive: String,
+    profile: Option<String>,
+    all_off: bool,
 }
 
 impl Managed {
     fn new(mut ctrl: Box<dyn RgbController>) -> Self {
         let state = ctrl.read_state().unwrap_or_else(|| ctrl.info().default_state());
         let throttle = Throttle::new(ctrl.info().min_write_interval_ms);
-        Managed { ctrl, state, error: None, throttle, excluded_from_effects: false, last_keepalive: Instant::now() }
+        Managed {
+            ctrl,
+            state,
+            error: None,
+            throttle,
+            excluded_from_effects: false,
+            last_keepalive: Instant::now(),
+            dirty: false,
+            failed_writes: 0,
+            flush_failed: false,
+        }
     }
 
     pub fn info(&self) -> &DeviceInfo {
@@ -174,15 +196,20 @@ impl Manager {
         self.touch();
     }
 
-    /// Rescan, then give every device that still exists its previous look.
-    fn rescan_keep_states(&mut self) {
-        let old: Vec<(String, DeviceState)> = self.devices.iter().map(|d| (d.info().id.clone(), d.state.clone())).collect();
+    /// Look for devices again. Every device keeps its look; one that was
+    /// unplugged and came back gets the look it had last.
+    pub fn rescan(&mut self) {
+        let old: BTreeMap<String, (DeviceState, bool)> =
+            self.devices.iter().map(|d| (d.info().id.clone(), (d.state.clone(), d.excluded_from_effects))).collect();
         self.scan();
         for i in 0..self.devices.len() {
-            if let Some((_, s)) = old.iter().find(|(id, _)| *id == self.devices[i].info().id) {
+            let id = self.devices[i].info().id.clone();
+            let found = old.get(&id).cloned().or_else(|| self.last_session.devices.get(&id).map(|s| (s.clone(), false)));
+            if let Some((s, excluded)) = found {
                 if s.colors.len() == self.devices[i].state.colors.len() {
-                    self.devices[i].state = s.clone();
+                    self.devices[i].state = s;
                 }
+                self.devices[i].excluded_from_effects = excluded;
             }
             self.write_state(i);
         }
@@ -212,7 +239,7 @@ impl Manager {
             self.settings.slot_roles.push(SlotRole { device: key.into(), slot, name, hidden: role == 2 });
         }
         self.save_settings();
-        self.rescan_keep_states();
+        self.rescan();
     }
 
     fn next_fan_name(&self) -> String {
@@ -243,7 +270,7 @@ impl Manager {
                     }
                 }
                 self.save_settings();
-                self.rescan_keep_states();
+                self.rescan();
             }
             _ => {
                 for i in 0..self.devices.len() {
@@ -282,19 +309,72 @@ impl Manager {
         e
     }
 
-    fn write_state(&mut self, i: usize) {
-        let s = self.devices[i].state.clone();
-        let eff = self.effective(&self.devices[i], &s);
-        let d = &mut self.devices[i];
-        d.throttle.acquire_blocking();
-        match d.ctrl.apply(&eff) {
-            Ok(()) => d.error = None,
-            Err(e) => {
-                let msg = format!("{}: {e}", d.info().name);
-                log::warn!("{msg}");
-                d.error = Some(e.to_string());
+    /// `s` with every light dark, using the device's own "Off" mode if it has one.
+    fn off_state(info: &DeviceInfo, s: &DeviceState) -> DeviceState {
+        let mut s = s.clone();
+        match info.mode_index("Off") {
+            Some(m) => s.mode = m,
+            None => {
+                s.mode = info.direct_mode().unwrap_or(0);
+                s.set_all(Rgb::BLACK);
             }
         }
+        s.fit_to(info);
+        s
+    }
+
+    /// Whether the effects loop paints device `i`, so its own state must not be sent.
+    fn effect_drives(&self, i: usize) -> bool {
+        !self.all_off
+            && !matches!(self.running, Running::Nothing)
+            && !self.devices[i].excluded_from_effects
+            && self.devices[i].info().direct_mode().is_some()
+    }
+
+    /// Send device `i` what it should show now. Never waits: a device written
+    /// a moment ago gets the newest state on a later tick instead.
+    fn write_state(&mut self, i: usize) {
+        self.devices[i].dirty = true;
+        self.devices[i].failed_writes = 0;
+        if self.effect_drives(i) {
+            self.devices[i].dirty = false;
+        } else if self.devices[i].throttle.try_acquire() {
+            self.send_state(i);
+        }
+    }
+
+    fn send_state(&mut self, i: usize) {
+        let s = &self.devices[i].state;
+        let eff = if self.all_off { Self::off_state(self.devices[i].info(), s) } else { self.effective(&self.devices[i], s) };
+        let d = &mut self.devices[i];
+        let had_error = d.error.is_some();
+        match d.ctrl.apply(&eff) {
+            Ok(()) => {
+                d.dirty = false;
+                d.error = None;
+            }
+            Err(e) => {
+                log::warn!("{}: {e}", d.info().name);
+                d.error = Some(e.to_string());
+                // One bus hiccup shouldn't leave the old colour on: try twice more.
+                d.failed_writes += 1;
+                d.dirty = d.failed_writes < 3;
+            }
+        }
+        if had_error != d.error.is_some() {
+            self.touch();
+        }
+    }
+
+    /// Send what is still waiting, then let go of the controllers.
+    pub fn close(&mut self) {
+        for i in 0..self.devices.len() {
+            while self.devices[i].dirty && !self.effect_drives(i) {
+                self.devices[i].throttle.acquire_blocking();
+                self.send_state(i);
+            }
+        }
+        self.devices.clear();
     }
 
     /// Set one device's state (from the UI, CLI or D-Bus).
@@ -353,7 +433,7 @@ impl Manager {
 
     pub fn set_brightness(&mut self, b: u8) {
         self.brightness = b.min(100);
-        if matches!(self.running, Running::Nothing) && !self.all_off {
+        if !self.all_off {
             for i in 0..self.devices.len() {
                 self.write_state(i);
             }
@@ -364,27 +444,8 @@ impl Manager {
     /// "All lights off" / back on.
     pub fn set_all_off(&mut self, off: bool) {
         self.all_off = off;
-        if off {
-            for d in &mut self.devices {
-                let info = d.info().clone();
-                let mut s = d.state.clone();
-                match info.mode_index("Off") {
-                    Some(m) => s.mode = m,
-                    None => {
-                        s.mode = info.direct_mode().unwrap_or(0);
-                        s.set_all(Rgb::BLACK);
-                    }
-                }
-                s.fit_to(&info);
-                d.throttle.acquire_blocking();
-                if let Err(e) = d.ctrl.apply(&s) {
-                    d.error = Some(e.to_string());
-                }
-            }
-        } else {
-            for i in 0..self.devices.len() {
-                self.write_state(i);
-            }
+        for i in 0..self.devices.len() {
+            self.write_state(i);
         }
         self.touch();
     }
@@ -395,8 +456,31 @@ impl Manager {
         v
     }
 
+    /// A preset by name. The user's own win, so a new built-in never takes over their name.
+    pub fn find_preset(&self, name: &str) -> Option<Preset> {
+        let mine = self.user_presets.iter().find(|p| p.name.eq_ignore_ascii_case(name)).cloned();
+        mine.or_else(|| builtin_presets().into_iter().find(|p| p.name.eq_ignore_ascii_case(name)))
+    }
+
+    /// Whether the lights show this preset right now.
+    pub fn preset_active(&self, p: &Preset) -> bool {
+        match (&p.look, &self.running) {
+            (Look::Off, _) => self.all_off,
+            _ if self.all_off => false,
+            (Look::Effect { effect }, Running::Effect(f)) => effect == f,
+            (Look::Static { color }, Running::Nothing) => {
+                !self.devices.is_empty() && self.devices.iter().all(|d| d.state.colors.iter().all(|c| c == color))
+            }
+            _ => false,
+        }
+    }
+
     /// Apply a preset to `targets` (device indices), or all devices if empty.
     pub fn apply_preset(&mut self, p: &Preset, targets: &[usize]) {
+        // Everything off is the same as the "All off" button, so "Lights on" brings the look back.
+        if p.look == Look::Off && (targets.is_empty() || targets.len() == self.devices.len()) {
+            return self.set_all_off(true);
+        }
         let targets: Vec<usize> = if targets.is_empty() { (0..self.devices.len()).collect() } else { targets.to_vec() };
         self.all_off = false;
         match &p.look {
@@ -435,13 +519,7 @@ impl Manager {
                             s.mode_colors = vec![*color];
                             s.speed = *speed;
                         }
-                        Look::Off => match info.mode_index("Off") {
-                            Some(m) => s.mode = m,
-                            None => {
-                                s.mode = info.direct_mode().unwrap_or(0);
-                                s.set_all(Rgb::BLACK);
-                            }
-                        },
+                        Look::Off => s = Self::off_state(&info, &s),
                         Look::Effect { .. } => unreachable!(),
                     }
                     s.fit_to(&info);
@@ -462,6 +540,8 @@ impl Manager {
         }
         self.reactive = None;
         self.canvas = None;
+        // Starting something means the lights should be on.
+        self.all_off &= fx.is_none();
         self.running = match fx {
             Some(f) => Running::Effect(f),
             None => {
@@ -471,10 +551,9 @@ impl Manager {
                 Running::Nothing
             }
         };
-        if matches!(self.running, Running::Nothing) {
-            for i in 0..self.devices.len() {
-                self.write_state(i);
-            }
+        // Reaches the devices the effect leaves out, too.
+        for i in 0..self.devices.len() {
+            self.write_state(i);
         }
         self.touch();
     }
@@ -486,16 +565,49 @@ impl Manager {
         self.settings.last_effect = None;
         self.save_settings();
         if r.is_some() {
+            self.all_off = false;
             // Reactive lighting drives every device, even ones a ticked-devices effect left out.
             self.devices.iter_mut().for_each(|d| d.excluded_from_effects = false);
         }
         self.reactive = r;
-        if self.reactive.is_none() {
-            for i in 0..self.devices.len() {
-                self.write_state(i);
-            }
+        for i in 0..self.devices.len() {
+            self.write_state(i);
         }
         self.touch();
+    }
+
+    /// Start the reactive mode with this label again. Screen modes are left
+    /// off: they would ask for screen access each time.
+    pub fn resume_reactive(&mut self, label: &str) {
+        let color = self.settings.recent_colors.first().copied().unwrap_or(Rgb::WHITE);
+        let gain = self.settings.audio_gain;
+        let r = match label {
+            "Music spectrum" => Reactive::audio(AudioStyle::Spectrum, color, gain),
+            "Music beat" => Reactive::audio(AudioStyle::BeatPulse, color, gain),
+            "Temperature" => Reactive::temperature(self.settings.temperature.clone()),
+            _ => return,
+        };
+        self.set_reactive(Some(r));
+    }
+
+    pub fn remember(&self) -> Remembered {
+        Remembered {
+            look: self.snapshot_profile(""),
+            reactive: self.reactive.as_ref().map(|r| r.label().to_string()).unwrap_or_default(),
+            profile: self.active_profile.clone(),
+            all_off: self.all_off,
+        }
+    }
+
+    pub fn put_back(&mut self, r: Remembered) {
+        self.apply_look(&r.look);
+        self.resume_reactive(&r.reactive);
+        self.active_profile = r.profile.clone();
+        self.settings.last_profile = r.profile;
+        self.save_settings();
+        if r.all_off {
+            self.set_all_off(true);
+        }
     }
 
     /// Render and send one frame of the running effect. Called by the effects thread.
@@ -510,14 +622,32 @@ impl Manager {
             self.save_last_session();
         }
         for d in &mut self.devices {
-            if let Err(e) = d.ctrl.flush() {
-                log::warn!("{}: {e}", d.info().name);
+            match d.ctrl.flush() {
+                Ok(()) if d.flush_failed => {
+                    d.flush_failed = false;
+                    d.error = None;
+                    self.generation += 1;
+                }
+                Ok(()) => {}
+                // Retried every tick, so report it once.
+                Err(e) if !d.flush_failed => {
+                    log::warn!("{}: {e}", d.info().name);
+                    d.flush_failed = true;
+                    d.error = Some(e.to_string());
+                    self.generation += 1;
+                }
+                Err(_) => {}
             }
         }
         if self.finder_on {
             return;
         }
         self.keepalive();
+        for i in 0..self.devices.len() {
+            if self.devices[i].dirty && !self.effect_drives(i) && self.devices[i].throttle.try_acquire() {
+                self.send_state(i);
+            }
+        }
         if self.all_off || matches!(self.running, Running::Nothing) {
             return;
         }
@@ -533,7 +663,7 @@ impl Manager {
             let refs: Vec<&DeviceInfo> = infos.iter().collect();
             self.canvas = Some((Canvas::build(&refs, synced), idx, synced));
         }
-        let t = self.start.elapsed().as_secs_f32();
+        let t = self.start.elapsed().as_secs_f64();
         let (canvas, idx, _) = self.canvas.as_ref().expect("canvas built above");
         self.frame_bufs.resize(idx.len(), Vec::new());
         match &self.running {
@@ -633,7 +763,14 @@ impl Manager {
 
     pub fn save_profile(&mut self, name: &str) -> Result<(), String> {
         let name = &self.free_profile_name(name, None);
-        let p = self.snapshot_profile(name);
+        let mut p = self.snapshot_profile(name);
+        if self.all_off {
+            // Save what is on show: dark lights.
+            p.effect = None;
+            for d in &self.devices {
+                p.devices.insert(d.info().id.clone(), Self::off_state(d.info(), &d.state));
+            }
+        }
         self.store.save_profile(&p).map_err(|e| e.to_string())?;
         self.profiles.retain(|x| x.name != p.name);
         self.profiles.push(p);
@@ -663,11 +800,7 @@ impl Manager {
 
     /// Send every device's look again, for lights that reset themselves shortly after boot.
     pub fn reapply(&mut self) {
-        if self.all_off {
-            self.set_all_off(true);
-        } else if matches!(self.running, Running::Nothing) {
-            (0..self.devices.len()).for_each(|i| self.write_state(i));
-        }
+        (0..self.devices.len()).for_each(|i| self.write_state(i));
     }
 
     /// Put back the look saved by `save_last_session`, including "All lights off".
@@ -700,39 +833,27 @@ impl Manager {
 
     /// Device states, brightness and effect of `p`, without making it the active profile.
     fn apply_look(&mut self, p: &Profile) {
-        let was_off = self.all_off;
         self.all_off = false;
         self.brightness = p.brightness;
-        let was_animating = !matches!(self.running, Running::Nothing) || self.reactive.is_some();
+        // Otherwise the next start would bring back an effect this look replaced.
+        self.settings.last_effect = p.effect.clone();
+        self.settings.last_reactive.clear();
         self.reactive = None;
         self.canvas = None;
         self.running = match &p.effect {
             Some(f) => Running::Effect(f.clone()),
             None => Running::Nothing,
         };
-        let mut updates: BTreeMap<usize, DeviceState> = BTreeMap::new();
         for (id, s) in &p.devices {
             if let Some(i) = self.devices.iter().position(|d| &d.info().id == id) {
                 let mut s = s.clone();
                 s.fit_to(self.devices[i].info());
-                updates.insert(i, s);
+                self.devices[i].state = s;
             }
         }
-        for d in &mut self.devices {
-            d.excluded_from_effects = false;
-        }
-        let listed: Vec<usize> = updates.keys().copied().collect();
-        for (i, s) in updates {
-            self.devices[i].state = s;
-            if p.effect.is_none() {
-                self.write_state(i);
-            }
-        }
-        // Devices the profile doesn't list would otherwise keep the last effect frame.
-        if p.effect.is_none() && (was_animating || was_off) {
-            for i in (0..self.devices.len()).filter(|i| !listed.contains(i)) {
-                self.write_state(i);
-            }
+        for i in 0..self.devices.len() {
+            self.devices[i].excluded_from_effects = false;
+            self.write_state(i);
         }
         self.touch();
     }
@@ -751,6 +872,17 @@ impl Manager {
         }
         let _ = self.store.save_settings(&self.settings);
         self.touch();
+        Ok(())
+    }
+
+    /// Undo `delete_profile`, with the rules that went with it.
+    pub fn restore_profile(&mut self, p: Profile, rules: Vec<ProcessRule>, schedule: Vec<ScheduleRule>) -> Result<(), String> {
+        self.store.save_profile(&p).map_err(|e| e.to_string())?;
+        self.settings.process_rules = rules;
+        self.settings.schedule = schedule;
+        self.profiles.push(p);
+        self.profiles.sort_by_key(|p| p.name.to_lowercase());
+        self.save_settings();
         Ok(())
     }
 
@@ -808,7 +940,7 @@ impl Manager {
     }
 
     pub fn duplicate_preset(&mut self, name: &str) -> Result<String, String> {
-        let p = self.all_presets().into_iter().find(|p| p.name == name).ok_or("no such preset")?;
+        let p = self.find_preset(name).ok_or("no such preset")?;
         self.add_preset(&format!("{} copy", p.name), p.look)
     }
 
@@ -830,6 +962,10 @@ impl Manager {
     }
 
     pub fn save_to_device(&mut self, i: usize) -> Result<(), String> {
+        if i < self.devices.len() && self.devices[i].dirty {
+            self.devices[i].throttle.acquire_blocking();
+            self.send_state(i);
+        }
         let d = self.devices.get_mut(i).ok_or("no such device")?;
         d.ctrl.save_to_device().map_err(|e| format!("{}: {e}", d.info().name))
     }
@@ -843,6 +979,13 @@ impl Manager {
 
     pub fn config_dir(&self) -> PathBuf {
         self.store.dir().to_path_buf()
+    }
+}
+
+/// One-shot commands exit right after a change; nothing may be left unsent.
+impl Drop for Manager {
+    fn drop(&mut self) {
+        self.close();
     }
 }
 
@@ -985,6 +1128,79 @@ mod tests {
         m.brightness = 50;
         let e = m.effective(&m.devices[i], &s);
         assert_eq!(e.colors[0], Rgb::new(128, 128, 128));
+    }
+
+    #[test]
+    fn all_off_stays_off_until_something_is_started() {
+        let (_t, mut m) = mgr();
+        m.set_effect(Some(EffectConfig::new(umbrella_core::EffectKind::Wave)));
+        m.set_all_off(true);
+        // Stopping an effect or finding devices again must not light anything.
+        m.set_effect(None);
+        m.rescan();
+        assert!(m.all_off);
+        m.set_effect(Some(EffectConfig::new(umbrella_core::EffectKind::Wave)));
+        assert!(!m.all_off);
+    }
+
+    #[test]
+    fn off_preset_keeps_the_look_for_later() {
+        let (_t, mut m) = mgr();
+        m.apply_preset(&m.find_preset("Emerald").unwrap(), &[]);
+        assert!(m.preset_active(&m.find_preset("Emerald").unwrap()));
+        let look = m.devices[1].state.clone();
+        m.apply_preset(&m.find_preset("Off").unwrap(), &[]);
+        assert!(m.all_off);
+        m.set_all_off(false);
+        assert_eq!(m.devices[1].state, look);
+    }
+
+    #[test]
+    fn rescan_keeps_looks_and_brings_back_replugged_devices() {
+        let (_t, mut m) = mgr();
+        m.apply_preset(&m.find_preset("Violet").unwrap(), &[]);
+        m.save_last_session();
+        let look = m.devices[1].state.clone();
+        m.devices.remove(1);
+        m.rescan();
+        assert_eq!(m.devices[1].state, look);
+        assert_eq!(m.devices[2].state.colors[0], look.colors[0]);
+    }
+
+    #[test]
+    fn profile_replaces_the_effect_for_the_next_start() {
+        let (_t, mut m) = mgr();
+        m.save_profile("Still").unwrap();
+        m.set_effect(Some(EffectConfig::new(umbrella_core::EffectKind::Fire)));
+        m.apply_profile("Still").unwrap();
+        assert_eq!(m.store.load_settings().unwrap().last_effect, None);
+    }
+
+    #[test]
+    fn busy_and_failing_devices_get_the_state_later() {
+        let (_t, mut m) = mgr();
+        let mut info = m.devices[1].info().clone();
+        info.min_write_interval_ms = 30;
+        m.devices[1] = Managed::new(Box::new(umbrella_drivers::mock::MockDevice::new(info.clone())));
+        let t = Instant::now();
+        for v in [10, 200, 90] {
+            m.set_led_colors(1, &[], Rgb::new(v, 0, 0));
+        }
+        assert!(t.elapsed() < Duration::from_millis(20), "waited for the device");
+        assert!(m.devices[1].dirty);
+        std::thread::sleep(Duration::from_millis(35));
+        m.tick();
+        assert!(!m.devices[1].dirty);
+
+        info.min_write_interval_ms = 0;
+        let mut bad = umbrella_drivers::mock::MockDevice::new(info);
+        bad.fail_writes = true;
+        m.devices[1] = Managed::new(Box::new(bad));
+        m.write_state(1);
+        assert!(m.devices[1].dirty);
+        m.tick();
+        m.tick();
+        assert!(!m.devices[1].dirty, "gives up after three tries");
     }
 
     #[test]

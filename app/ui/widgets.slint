@@ -1,29 +1,35 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { Palette } from "std-widgets.slint";
 
-// Design tokens. Surfaces go from the back (window) to the front (raised),
-// each one step lighter in dark mode, with hairline borders between them.
+// Design tokens. The interface has no colour of its own: surfaces are neutral and solid, and
+// selection is drawn in ink, so the only colours on screen are the ones your lights show.
+// Corners: 4px cells and small parts, 6px controls, 8px panels. No glow, no glass, no gradients as decoration.
 export global Theme {
     in-out property <bool> dark: true;
     // Set from Rust when the desktop asks for reduced motion.
     in-out property <bool> reduce-motion: false;
 
-    out property <color> window: dark ? #0e0f11 : #e9ecf1;
-    out property <color> panel: dark ? #141518 : #f4f6f9;
-    out property <color> card: dark ? #191a1e : #ffffff;
-    out property <color> raised: dark ? #212227 : #f1f3f7;
-    out property <color> hover: dark ? #282a30 : #e7ebf1;
-    out property <color> line: dark ? #2b2d32 : #dde1e8;
-    out property <color> line-strong: dark ? #3a3c43 : #c6ccd6;
-    out property <color> text: dark ? #eceef1 : #14171c;
-    out property <color> text-2: dark ? #b4b8c0 : #3f4652;
-    out property <color> muted: dark ? #8b9099 : #5d6573;
+    out property <color> window: dark ? #1b1c1f : #eeeff1;
+    out property <color> panel: dark ? #232529 : #f8f8f9;
+    out property <color> card: panel;
+    out property <color> raised: dark ? #2d3035 : #ffffff;
+    out property <color> hover: dark ? #383b41 : #e3e5e8;
+    // Dialogs, tooltips and messages.
+    out property <color> solid: dark ? #2a2c31 : #ffffff;
+    out property <color> line: dark ? #35383e : #d8dade;
+    out property <color> line-strong: dark ? #50545c : #b4b8bf;
+    out property <color> text: dark ? #eeeff0 : #191a1c;
+    out property <color> text-2: dark ? #c3c6cb : #3e4248;
+    out property <color> muted: dark ? #9da1a8 : #5b6068;
 
-    // One accent, used for selection, sliders, toggles, primary buttons and focus rings.
-    out property <color> accent: dark ? #3cc4b4 : #0e8f84;
-    out property <color> accent-strong: dark ? #66d6c9 : #0b766d;
-    out property <color> on-accent: dark ? #062320 : #ffffff;
-    out property <color> accent-soft: accent.with-alpha(dark ? 0.14 : 0.12);
+    // Ink: selection, sliders, switches, primary buttons and focus rings.
+    out property <color> accent: dark ? #eeeff0 : #232529;
+    out property <color> accent-strong: dark ? #ffffff : #000000;
+    out property <color> on-accent: dark ? #1b1c1f : #ffffff;
+    out property <color> accent-soft: dark ? #383b41 : #dcdfe3;
+
+    // Keeps white lights visible on a light surface.
+    out property <color> rim: dark ? transparent : #00000030;
 
     // Status colours; light-theme variants keep 4.5:1 contrast for small text.
     out property <color> warn: dark ? #f0b04a : #8a5300;
@@ -34,11 +40,60 @@ export global Theme {
     out property <duration> medium: reduce-motion ? 0ms : 200ms;
 
     // Type scale.
-    out property <length> title-size: 24px;
+    out property <length> title-size: 22px;
     out property <length> heading-size: 15px;
     out property <length> body-size: 14px;
     out property <length> small-size: 13px;
-    out property <length> label-size: 11px;
+    out property <length> label-size: 12.5px;
+}
+
+// How each effect looks in small previews, drawn in the colours it will use.
+export global Fx {
+    out property <[string]> hints: [
+        "A moving rainbow.", "All lights fade through every colour together.", "Fades your colours in and out.",
+        "Bands of your colours sweep across.", "Rings spread out from the centre.", "A smooth blend between your colours.",
+        "Random twinkling points.", "A bright head with a fading tail.",
+        "Flames flicker and rise.", "Slow veils of colour drift past.", "One light sweeps back and forth.", "Drops fall down every device.",
+    ];
+    public pure function anim(kind: string) -> string {
+        return kind == "Breathing" ? "breathe" : kind == "Ripple" ? "ripple"
+            : kind == "Starfield" || kind == "Fire" || kind == "Rain" ? "stars"
+            : kind == "Solid" || kind == "Off" ? "none" : "slide";
+    }
+    // Sliding arts are drawn twice as wide as the tile and repeat once, so they loop seamlessly.
+    public pure function art(kind: string, a: color, b: color, c: color) -> brush {
+        if (kind == "Rainbow") {
+            return @linear-gradient(90deg, #ff3b3b 0%, #ffd23b 8%, #3bff6e 17%, #3bd5ff 25%, #6b3bff 33%, #ff3bd2 42%, #ff3b3b 50%, #ffd23b 58%, #3bff6e 67%, #3bd5ff 75%, #6b3bff 83%, #ff3bd2 92%, #ff3b3b 100%);
+        }
+        if (kind == "Spectrum cycle") {
+            return @linear-gradient(90deg, #ff4d4d 0%, #ffb84d 12%, #4dff88 25%, #4d7bff 37%, #ff4d4d 50%, #ffb84d 62%, #4dff88 75%, #4d7bff 87%, #ff4d4d 100%);
+        }
+        if (kind == "Breathing") {
+            return @radial-gradient(circle, a.brighter(0.2) 0%, a 40%, a.darker(2) 100%);
+        }
+        if (kind == "Wave") {
+            return @linear-gradient(90deg, a 0%, b 25%, a 50%, b 75%, a 100%);
+        }
+        if (kind == "Gradient") {
+            return @linear-gradient(90deg, a 0%, b 17%, c 33%, a 50%, b 67%, c 83%, a 100%);
+        }
+        if (kind == "Aurora") {
+            return @linear-gradient(90deg, a 0%, a.darker(3) 10%, b 20%, c 32%, c.darker(3) 42%, a 50%, a.darker(3) 60%, b 70%, c 82%, c.darker(3) 92%, a 100%);
+        }
+        if (kind == "Comet") {
+            return @linear-gradient(90deg, #00000000 0%, a.with-alpha(0.2) 20%, a 47%, #ffffff 50%, #00000000 50.5%, a.with-alpha(0.2) 70%, a 97%, #ffffff 100%);
+        }
+        if (kind == "Scanner") {
+            return @linear-gradient(90deg, #00000000 0%, #00000000 12%, a 25%, #00000000 38%, #00000000 62%, a 75%, #00000000 88%, #00000000 100%);
+        }
+        if (kind == "Fire") {
+            return @linear-gradient(180deg, a.darker(2.5) 0%, a 60%, b 100%);
+        }
+        if (kind == "Rain" || kind == "Starfield" || kind == "Ripple") {
+            return a.with-alpha(0.16);
+        }
+        return a;
+    }
 }
 
 // Shared tooltip state: any Tip writes here, the window draws the bubble.
@@ -48,11 +103,20 @@ export global Tooltip {
     in-out property <string> text;
     in-out property <length> x;
     in-out property <length> y;
+    // On a click: the button may be gone afterwards and never report that the pointer left.
+    public function hide() { pending = ""; text = ""; }
 }
 
 // Wrap any control to give it a tooltip.
 export component Tip inherits Rectangle {
     in property <string> tip;
+    // The text changed under the pointer ("All off" was clicked): don't leave the old one up.
+    changed tip => {
+        if (ta.has-hover) {
+            Tooltip.pending = root.tip;
+            Tooltip.text = "";
+        }
+    }
     // The children sit inside the TouchArea so it still sees the hover when a button takes the pointer.
     ta := TouchArea {
         changed has-hover => {
@@ -107,8 +171,8 @@ export component AButton inherits Rectangle {
     min-width: lay.preferred-width;
     border-radius: 6px;
     property <bool> outline: kind == "accent";
-    // Disabled buttons go neutral (never dimmed teal) so they read as unavailable, not broken.
-    background: !enabled ? (kind == "ghost" ? transparent : Theme.raised.with-alpha(0.6))
+    // Disabled buttons go neutral (never dimmed ink) so they read as unavailable, not broken.
+    background: !enabled ? (kind == "ghost" ? transparent : Theme.raised.transparentize(0.4))
         : primary ? (ta.pressed ? Theme.accent.darker(0.15) : (hovered ? Theme.accent-strong : Theme.accent))
         : outline ? (ta.pressed ? Theme.accent.with-alpha(0.3) : (hovered ? Theme.accent.with-alpha(0.2) : transparent))
         : kind == "ghost" ? (ta.pressed ? Theme.line : (hovered ? Theme.hover : transparent))
@@ -116,16 +180,14 @@ export component AButton inherits Rectangle {
     border-width: !enabled ? 0px : (primary || kind == "ghost" ? 0px : 1px);
     border-color: !enabled ? transparent : outline ? Theme.accent.with-alpha(hovered ? 1 : 0.6) : (hovered ? Theme.muted : Theme.line-strong);
     animate background, border-color { duration: Theme.fast; }
-    transform-scale: ta.pressed && enabled ? 0.97 : 1;
-    animate transform-scale { duration: Theme.fast; easing: ease-out; }
     accessible-role: button;
     accessible-label: text;
     accessible-enabled: enabled;
     accessible-action-default => { if (root.enabled) { root.clicked(); } }
     property <color> fg: !enabled ? Theme.muted.with-alpha(0.7) : primary ? Theme.on-accent : outline ? Theme.accent : (kind == "danger" ? Theme.danger : Theme.text);
     lay := HorizontalLayout {
-        padding-left: root.compact ? 10px : 14px;
-        padding-right: root.compact ? 10px : 14px;
+        padding-left: root.compact ? 11px : 14px;
+        padding-right: root.compact ? 11px : 14px;
         spacing: 8px;
         alignment: center;
         if root.has-icon: Icon { y: (parent.height - self.height) / 2; width: 16px; height: 16px; source: root.icon; tint: root.fg; }
@@ -137,7 +199,7 @@ export component AButton inherits Rectangle {
             vertical-alignment: center;
         }
     }
-    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { Tooltip.hide(); root.clicked(); } }
     fs := FocusScope {
         // Without this the first click only takes focus and never reaches the TouchArea.
         focus-on-click: false;
@@ -157,13 +219,11 @@ export component IconButton inherits Rectangle {
     in property <bool> active;
     in property <bool> danger;
     callback clicked;
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
     border-radius: 6px;
-    background: active ? Theme.accent-soft : (ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : Theme.raised));
-    border-width: 1px;
-    border-color: active ? Theme.accent.with-alpha(0.6) : (ta.has-hover ? Theme.line-strong : Theme.line);
-    animate background, border-color { duration: Theme.fast; }
+    background: active || ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : transparent);
+    animate background { duration: Theme.fast; }
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { root.clicked(); }
@@ -171,7 +231,7 @@ export component IconButton inherits Rectangle {
         source: root.icon;
         tint: root.active ? Theme.accent : (root.danger && ta.has-hover ? Theme.danger : Theme.text-2);
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Tooltip.hide(); root.clicked(); } }
     fs := FocusScope {
         focus-on-click: false;
         key-pressed(e) => {
@@ -189,7 +249,11 @@ export component ASlider inherits Rectangle {
     in property <float> maximum: 100;
     in property <string> label;
     in property <bool> enabled: true;
+    // The focus ring is for the keyboard; a mouse drag also takes focus but needs no ring.
+    property <bool> mouse-focus;
     callback released(float);
+    // Every step of a drag.
+    callback moved(float);
     accessible-enabled: enabled;
     property <float> frac: (value - minimum) / max(0.0001, maximum - minimum);
     property <bool> active: ta.pressed || ta.has-hover || fs.has-focus;
@@ -214,7 +278,7 @@ export component ASlider inherits Rectangle {
         background: Theme.line-strong;
         if root.enabled: Rectangle {
             x: 0;
-            width: parent.width * root.frac;
+            width: max(6px, parent.width * root.frac);
             border-radius: 2px;
             background: Theme.accent;
         }
@@ -228,20 +292,22 @@ export component ASlider inherits Rectangle {
         width: size;
         height: size;
         border-radius: size / 2;
-        background: Theme.dark ? #ffffff : #ffffff;
-        border-width: 4px;
-        border-color: Theme.accent;
-        animate width, height, x, y { duration: Theme.fast; }
+        background: Theme.accent;
+        // A rim in the surface colour separates the thumb from the track without a shadow.
+        border-width: 2px;
+        border-color: Theme.panel;
     }
     ta := TouchArea {
         enabled: root.enabled;
         mouse-cursor: pointer;
         function set-from(x: length) {
             root.value = root.minimum + clamp((x - 8px) / (root.width - 16px), 0, 1) * (root.maximum - root.minimum);
+            root.moved(root.value);
         }
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
                 self.set-from(self.mouse-x);
+                root.mouse-focus = true;
                 fs.focus();
             }
             if (e.kind == PointerEventKind.up) { root.released(root.value); }
@@ -250,6 +316,7 @@ export component ASlider inherits Rectangle {
     }
     fs := FocusScope {
         focus-on-click: false;
+        changed has-focus => { if (!self.has-focus) { root.mouse-focus = false; } }
         key-pressed(e) => {
             if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.step(5); return accept; }
             if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.step(-5); return accept; }
@@ -258,7 +325,7 @@ export component ASlider inherits Rectangle {
             reject
         }
     }
-    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 10px; }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus && !root.mouse-focus; radius: 10px; }
 }
 
 // On/off switch with a label.
@@ -284,10 +351,10 @@ export component AToggle inherits Rectangle {
         alignment: start;
         track := Rectangle {
             y: (parent.height - self.height) / 2;
-            width: 40px;
+            width: 38px;
             height: 22px;
             border-radius: 11px;
-            background: root.checked ? (ta.has-hover ? Theme.accent-strong : Theme.accent) : (ta.has-hover ? Theme.line-strong : Theme.line);
+            background: root.checked ? (ta.has-hover ? Theme.accent-strong : Theme.accent) : (ta.has-hover ? Theme.muted : Theme.line-strong);
             border-width: root.checked ? 0px : 1px;
             border-color: Theme.line-strong;
             animate background { duration: Theme.fast; }
@@ -297,7 +364,7 @@ export component AToggle inherits Rectangle {
                 width: 16px;
                 height: 16px;
                 border-radius: 8px;
-                background: root.checked ? Theme.on-accent : Theme.muted;
+                background: root.checked ? Theme.on-accent : Theme.dark ? Theme.text-2 : #ffffff;
                 animate x, background { duration: Theme.fast; }
             }
             FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 11px; }
@@ -321,7 +388,7 @@ export component ACheck inherits Rectangle {
     callback toggled;
     width: 20px;
     height: 20px;
-    border-radius: 5px;
+    border-radius: 4px;
     background: checked ? Theme.accent : (ta.has-hover ? Theme.hover : Theme.raised);
     border-width: checked ? 0px : 1.5px;
     border-color: ta.has-hover ? Theme.muted : Theme.line-strong;
@@ -351,13 +418,17 @@ export component Card inherits Rectangle {
     in property <string> subtitle;
     // Set when a child (a list) should take the spare height.
     in property <bool> fill;
-    background: Theme.card;
-    border-radius: 10px;
-    border-width: 1px;
+    // Dialogs stand out from the panels they cover.
+    in property <bool> solid;
+    // A plain section: grouped by space and its heading, without a box.
+    in property <bool> flat;
+    background: solid ? Theme.solid : flat ? transparent : Theme.card;
+    border-radius: 8px;
+    border-width: flat ? 0px : 1px;
     border-color: Theme.line;
     VerticalLayout {
-        padding: 20px;
-        spacing: 14px;
+        padding: root.flat ? 0px : 18px;
+        spacing: 12px;
         alignment: root.fill ? LayoutAlignment.stretch : LayoutAlignment.start;
         if root.title != "": VerticalLayout {
             spacing: 4px;
@@ -377,12 +448,11 @@ export component PageHeader inherits VerticalLayout {
     if root.subtitle != "": Text { text: root.subtitle; color: Theme.text-2; wrap: word-wrap; font-size: Theme.body-size; }
 }
 
-// Small-caps section label above a group of controls. Pass the text in capitals.
+// Quiet label above a group of controls.
 export component Label inherits Text {
     color: Theme.muted;
     font-size: Theme.label-size;
-    font-weight: 650;
-    letter-spacing: 1px;
+    font-weight: 600;
 }
 
 // Coloured status pill: a dot and a short text.
@@ -404,12 +474,13 @@ export component StatusPill inherits Rectangle {
         padding-right: 2px;
         spacing: 8px;
         alignment: start;
-        Rectangle {
+        // Only a real state gets a light; plain notes are just text.
+        if root.tone != Theme.muted: Rectangle {
             y: (parent.height - self.height) / 2;
             width: 8px; height: 8px; border-radius: 4px;
             background: root.tone;
         }
-        Text { text: root.text; color: Theme.text; font-size: Theme.small-size; font-weight: 600; vertical-alignment: center; overflow: elide; }
+        Text { text: root.text; color: root.tone == Theme.muted ? Theme.muted : Theme.text; font-size: Theme.small-size; font-weight: 600; vertical-alignment: center; overflow: elide; }
     }
 }
 
@@ -455,16 +526,16 @@ export component NavButton inherits Rectangle {
     // Icon-only for narrow windows.
     in property <bool> compact;
     callback clicked;
-    height: 40px;
+    height: 36px;
     border-radius: 6px;
-    background: active ? Theme.accent-soft : (ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : transparent));
+    background: active ? Theme.hover : (ta.pressed ? Theme.line : (ta.has-hover ? Theme.hover : transparent));
     animate background { duration: Theme.fast; }
     accessible-role: tab;
     accessible-label: label;
     accessible-checked: active;
     accessible-action-default => { root.clicked(); }
     HorizontalLayout {
-        padding-left: root.compact ? 0px : 14px;
+        padding-left: root.compact ? 0px : 10px;
         padding-right: 8px;
         spacing: 12px;
         alignment: root.compact ? center : start;
@@ -477,7 +548,59 @@ export component NavButton inherits Rectangle {
             font-weight: root.active ? 650 : 500;
         }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Tooltip.hide(); root.clicked(); } }
+    fs := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
+            reject
+        }
+    }
+    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 6px; }
+}
+
+// Three colours as three LEDs, the way the devices show them.
+export component Cells inherits HorizontalLayout {
+    in property <color> c1;
+    in property <color> c2;
+    in property <color> c3;
+    spacing: 2px;
+    for c in [c1, c2, c3]: Rectangle { horizontal-stretch: 1; border-radius: 2px; background: c; border-width: 1px; border-color: Theme.rim; }
+}
+
+// One choice in a row of filters or colour sets. Pass three colours to show them as a swatch.
+export component Chip inherits Rectangle {
+    in property <string> text;
+    in property <bool> active;
+    in property <bool> has-colors;
+    in property <color> c1;
+    in property <color> c2;
+    in property <color> c3;
+    callback clicked;
+    height: 32px;
+    min-width: cl.preferred-width;
+    border-radius: 6px;
+    background: active ? Theme.accent-soft : (ta.has-hover ? Theme.hover : Theme.raised);
+    border-width: 1px;
+    border-color: active ? Theme.accent : (ta.has-hover ? Theme.line-strong : Theme.line);
+    animate background, border-color { duration: Theme.fast; }
+    accessible-role: button;
+    accessible-label: text;
+    accessible-checkable: true;
+    accessible-checked: active;
+    accessible-action-default => { root.clicked(); }
+    cl := HorizontalLayout {
+        padding-left: root.has-colors ? 7px : 14px;
+        padding-right: 14px;
+        spacing: 9px;
+        if root.has-colors: Rectangle {
+            y: (parent.height - self.height) / 2;
+            width: 36px; height: 14px;
+            Cells { c1: root.c1; c2: root.c2; c3: root.c3; }
+        }
+        Text { text: root.text; color: root.active ? Theme.text : Theme.text-2; font-size: Theme.small-size; font-weight: 600; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
+    }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Tooltip.hide(); root.clicked(); } }
     fs := FocusScope {
         focus-on-click: false;
         key-pressed(e) => {
@@ -495,7 +618,13 @@ export component Tile inherits Rectangle {
     in property <string> hint;
     in property <brush> art;
     in property <string> anim: "slide";
-    in property <float> phase;
+    // The shared animation clock; the preview only follows it while running or under the pointer.
+    in property <float> clock;
+    property <float> phase: active || ta.has-hover ? clock : 0.3;
+    // Colour of single lit cells (ripples, stars, flames, drops).
+    in property <color> spark: #ffffff;
+    // Space kept free at the right of the label for buttons laid over the tile.
+    in property <length> label-gap;
     // Compact tiles show an icon and the hint instead of the art.
     in property <image> icon;
     in property <bool> compact;
@@ -503,33 +632,31 @@ export component Tile inherits Rectangle {
     // Shorter tile for dense grids (Home).
     in property <bool> small;
     callback clicked;
-    height: compact ? 72px : small ? 84px : 118px;
+    height: compact ? 72px : small ? 76px : 112px;
     min-width: 120px;
     border-radius: 8px;
-    background: active ? Theme.accent.with-alpha(0.04) : (ta.has-hover ? Theme.hover : Theme.raised);
-    border-width: active ? 1.5px : 1px;
-    border-color: active ? Theme.accent : (ta.has-hover ? Theme.line-strong : Theme.line);
-    animate background, border-color { duration: Theme.fast; }
-    // Small press and hover motion; Theme.fast is 0 under reduced motion.
-    transform-scale: ta.pressed ? 0.98 : 1;
-    animate transform-scale { duration: Theme.fast; easing: ease-out; }
-    drop-shadow-blur: ta.has-hover ? 10px : 0px;
-    drop-shadow-offset-y: ta.has-hover ? 3px : 0px;
-    drop-shadow-color: #00000040;
-    animate drop-shadow-blur, drop-shadow-offset-y { duration: Theme.fast; easing: ease-out; }
+    // Tiles without a preview keep a surface; the others are just their strip of LEDs.
+    background: !compact ? transparent : active ? Theme.accent-soft : ta.has-hover ? Theme.hover : Theme.raised;
     accessible-role: button;
     accessible-label: label + ". " + hint;
     accessible-checked: active;
     accessible-action-default => { root.clicked(); }
     if !root.compact: VerticalLayout {
-        padding: 8px;
-        padding-bottom: 10px;
-        spacing: 8px;
+        spacing: 7px;
+        padding-bottom: 4px;
+        Rectangle {
+        vertical-stretch: 1;
+        // The chosen strip is ringed; hovering shows a fainter ring.
+        Rectangle {
+            x: -4px; y: -4px; width: parent.width + 8px; height: parent.height + 8px;
+            border-radius: 7px;
+            border-width: root.active || ta.has-hover ? 2px : 0px;
+            border-color: root.active ? Theme.accent : Theme.line-strong;
+        }
         preview := Rectangle {
-            vertical-stretch: 1;
-            border-radius: 8px;
+            border-radius: 4px;
             clip: true;
-            background: #05070a;
+            background: #0b0c0d;
             // Twice as wide as the tile; sliding it by one width loops seamlessly.
             Rectangle {
                 x: root.anim == "slide" ? -parent.width * root.phase : 0px;
@@ -544,7 +671,7 @@ export component Tile inherits Rectangle {
                     x: mod(k, 12) * (parent.width - 3px) / 12;
                     y: floor(k / 12) * (parent.height - 3px) / 2;
                     width: (parent.width - 3px) / 12 + 3px; height: (parent.height - 3px) / 2 + 3px;
-                    background: #7fe9ff;
+                    background: root.spark;
                     opacity: 0.08 + 0.92 * max(0, 1 - abs(d - root.phase) * 4) * (1 - 0.5 * root.phase);
                 }
             }
@@ -555,22 +682,18 @@ export component Tile inherits Rectangle {
                     x: mod(k * 5 + 1, 12) * (parent.width - 3px) / 12;
                     y: mod(k, 2) * (parent.height - 3px) / 2;
                     width: (parent.width - 3px) / 12 + 3px; height: (parent.height - 3px) / 2 + 3px;
-                    background: #ffffff;
+                    background: root.spark;
                     opacity: tw;
                 }
             }
-            if root.anim == "none" && ta.has-hover: Rectangle {
-                x: (parent.width - 36px) / 2; y: (parent.height - 36px) / 2; width: 36px; height: 36px; border-radius: 18px;
-                background: #000000a0;
-                border-width: 1px; border-color: #ffffff40;
-                Icon { width: 16px; height: 16px; source: @image-url("icons/play.svg"); tint: #ffffff; }
-            }
             // Gaps that cut the preview into two rows of LEDs, like the device drawings.
-            for k in 13: Rectangle { x: k * (parent.width - 3px) / 12; width: 3px; background: #05070a; }
-            for k in 3: Rectangle { y: k * (parent.height - 3px) / 2; height: 3px; background: #05070a; }
+            for k in 13: Rectangle { x: k * (parent.width - 3px) / 12; width: 3px; background: #0b0c0d; }
+            for k in 3: Rectangle { y: k * (parent.height - 3px) / 2; height: 3px; background: #0b0c0d; }
+        }
         }
         HorizontalLayout {
             spacing: 6px;
+            padding-right: root.label-gap;
             Text { text: root.label; color: Theme.text; font-weight: 600; font-size: root.small ? 13px : Theme.body-size; overflow: elide; horizontal-stretch: 1; vertical-alignment: center; }
             if root.active: Icon { y: (parent.height - self.height) / 2; width: 14px; height: 14px; source: @image-url("icons/check.svg"); tint: Theme.accent; }
         }
@@ -579,7 +702,7 @@ export component Tile inherits Rectangle {
         padding: 14px;
         spacing: 12px;
         Rectangle {
-            width: 40px; height: 40px; border-radius: 10px;
+            width: 40px; height: 40px; border-radius: 6px;
             background: Theme.accent-soft;
             Icon { source: root.icon; tint: Theme.accent; }
         }
@@ -590,7 +713,7 @@ export component Tile inherits Rectangle {
             Text { text: root.hint; color: Theme.muted; font-size: Theme.small-size; overflow: elide; }
         }
     }
-    ta := TouchArea { mouse-cursor: pointer; clicked => { root.clicked(); } }
+    ta := TouchArea { mouse-cursor: pointer; clicked => { Tooltip.hide(); root.clicked(); } }
     fs := FocusScope {
         focus-on-click: false;
         key-pressed(e) => {
@@ -598,20 +721,5 @@ export component Tile inherits Rectangle {
             reject
         }
     }
-    FocusRing { width: parent.width + 6px; height: parent.height + 6px; show: fs.has-focus; radius: 8px; }
-}
-
-// Fades and lifts a page in when it appears.
-export component PageFade inherits Rectangle {
-    opacity: 0;
-    property <length> lift: 8px;
-    init => {
-        self.opacity = 1;
-        self.lift = 0px;
-    }
-    animate opacity, lift { duration: Theme.medium; easing: ease-out; }
-    Rectangle {
-        y: root.lift;
-        @children
-    }
+    FocusRing { x: -7px; y: -7px; width: parent.width + 14px; height: parent.height + 14px; show: fs.has-focus; radius: 8px; }
 }

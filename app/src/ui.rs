@@ -5,14 +5,16 @@ use crate::manager::{Manager, Running};
 use crate::reactive::{AudioStyle, Reactive, ScreenStyle};
 use crate::{dbus, permissions, system, tray, Cli};
 use parking_lot::Mutex;
-use slint::{ComponentHandle, Image, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
+use slint::{ComponentHandle, Image, Model, ModelRc, Rgba8Pixel, SharedPixelBuffer, SharedString, VecModel};
 use std::cell::RefCell;
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use umbrella_core::config::{ProcessRule, ScheduleRule, TemperatureConfig, Theme as CfgTheme};
-use umbrella_core::{ColorMode, Direction, EffectConfig, EffectKind, Hsv, Look, Rgb};
+use umbrella_core::effects::PALETTES;
+use umbrella_core::profile::grouped_presets;
+use umbrella_core::{ColorMode, Direction, EffectConfig, EffectKind, Hsv, Look, Preset, Rgb};
 use umbrella_drivers::detect::NoteLevel;
 
 slint::include_modules!();
@@ -38,6 +40,8 @@ struct UiState {
     pending_color: Option<Rgb>,
     // Latest Home colour waiting to go to every device.
     pending_home: Option<Rgb>,
+    // Latest overall brightness while its slider moves.
+    pending_brightness: Option<u8>,
     last_generation: u64,
     tool_text: String,
 }
@@ -138,6 +142,72 @@ fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
 
+/// Bring a list up to date row by row. A new model would rebuild its widgets on
+/// every refresh, which drops clicks in progress, hover and keyboard focus.
+/// Returns a model to install when there is none to update yet.
+fn sync_rows<T: Clone + PartialEq + 'static>(cur: ModelRc<T>, v: Vec<T>) -> Option<ModelRc<T>> {
+    let Some(rows) = cur.as_any().downcast_ref::<VecModel<T>>() else { return Some(model(v)) };
+    while rows.row_count() > v.len() {
+        rows.remove(rows.row_count() - 1);
+    }
+    for (i, x) in v.into_iter().enumerate() {
+        if i >= rows.row_count() {
+            rows.push(x);
+        } else if rows.row_data(i).as_ref() != Some(&x) {
+            rows.set_row_data(i, x);
+        }
+    }
+    None
+}
+
+macro_rules! sync {
+    ($ui:expr, $get:ident, $set:ident, $rows:expr) => {
+        if let Some(m) = sync_rows($ui.$get(), $rows) {
+            $ui.$set(m);
+        }
+    };
+}
+
+/// Show a short message at the bottom of the window.
+fn toast(ui: &AppWindow, text: impl Into<SharedString>) {
+    ui.set_toast(text.into());
+    ui.set_toast_undo(false);
+    ui.invoke_toast_shown();
+}
+
+/// The colours effects use when no palette is picked: the current one, then saved ones.
+fn my_colors(current: Rgb, swatches: &[Rgb]) -> Vec<Rgb> {
+    let mut v = vec![current];
+    v.extend(swatches.iter().filter(|s| **s != current && **s != Rgb::WHITE).take(2).copied());
+    v
+}
+
+fn preset_item(m: &Manager, index: usize, group: &str, p: &Preset) -> PresetItem {
+    let (cols, fx, kind): (Vec<Rgb>, &str, String) = match &p.look {
+        Look::Static { color } => (vec![*color], "Solid", "Single colour".into()),
+        Look::Hardware { color, mode, .. } => (vec![*color], "Solid", format!("Device mode: {mode}")),
+        Look::Off => (vec![Rgb::BLACK], "Off", "Every light dark".into()),
+        Look::Effect { effect } => (
+            if effect.colors.is_empty() { vec![Rgb::WHITE] } else { effect.colors.clone() },
+            effect.kind.label(),
+            effect.kind.label().into(),
+        ),
+    };
+    let g = |i: usize| to_color(cols[i % cols.len()]);
+    PresetItem {
+        index: index as i32,
+        name: p.name.clone().into(),
+        group: group.into(),
+        builtin: p.builtin,
+        active: m.preset_active(p),
+        c1: g(0),
+        c2: g(1),
+        c3: g(2),
+        fx: fx.into(),
+        kind: kind.into(),
+    }
+}
+
 /// Draw the hue ring and the saturation/value square for hue `h`.
 pub fn render_wheel(hsv: Hsv) -> SharedPixelBuffer<Rgba8Pixel> {
     let mut buf = SharedPixelBuffer::<Rgba8Pixel>::new(WHEEL as u32, WHEEL as u32);
@@ -202,7 +272,10 @@ pub fn wheel_hit(hsv: Hsv, x: f32, y: f32, ring: Option<bool>) -> Option<(Hsv, b
     None
 }
 
+type Undo = Box<dyn FnOnce(&mut Manager) -> Result<(), String>>;
+
 struct Ctx {
+    undo: RefCell<Option<Undo>>,
     w: slint::Weak<AppWindow>,
     m: Arc<Mutex<Manager>>,
     st: Rc<RefCell<UiState>>,
@@ -215,8 +288,18 @@ impl Ctx {
 
     fn status(&self, s: impl Into<SharedString>) {
         if let Some(ui) = self.ui() {
-            ui.set_status(s.into());
+            toast(&ui, s);
         }
+        self.undo.take();
+    }
+
+    /// A message with an Undo button.
+    fn status_undo(&self, s: String, undo: Undo) {
+        self.status(s);
+        if let Some(ui) = self.ui() {
+            ui.set_toast_undo(true);
+        }
+        *self.undo.borrow_mut() = Some(undo);
     }
 
     fn color(&self) -> Rgb {
@@ -256,7 +339,7 @@ impl Ctx {
             m.settings.recent_colors.iter().take(10).map(|c| to_color(*c)).collect()
         };
         if let Some(ui) = self.ui() {
-            ui.set_recent(model(recent));
+            sync!(ui, get_recent, set_recent, recent);
         }
         // Keep the change-check in refresh_all in step with what was just shown.
         self.st.borrow_mut().shown_colors = None;
@@ -270,9 +353,8 @@ impl Ctx {
             if !matches!(m.running, Running::Nothing) {
                 m.set_effect(None);
             }
-            let p = umbrella_core::Preset { name: String::new(), look: Look::Static { color: col }, builtin: false };
+            let p = Preset { name: String::new(), look: Look::Static { color: col }, builtin: false };
             m.apply_preset(&p, &[]);
-            m.remember_color(col);
         }
         self.refresh_all();
     }
@@ -294,6 +376,60 @@ impl Ctx {
         }
     }
 
+    fn flush_brightness(&self) {
+        let Some(b) = self.st.borrow_mut().pending_brightness.take() else { return };
+        let mut m = self.m.lock();
+        let mut st = self.st.borrow_mut();
+        let seen = st.last_generation == m.generation;
+        m.set_brightness(b);
+        if seen {
+            // The slider already shows it; a refresh would pull the thumb back mid-drag.
+            st.last_generation = m.generation;
+        }
+    }
+
+    fn refresh_presets(&self, ui: &AppWindow, m: &Manager) {
+        let mut all: Vec<PresetItem> = grouped_presets().iter().enumerate().map(|(i, (g, p))| preset_item(m, i, g, p)).collect();
+        let builtins = all.len();
+        all.extend(m.user_presets.iter().enumerate().map(|(i, p)| preset_item(m, builtins + i, "Yours", p)));
+        let mut quick: Vec<PresetItem> = all[builtins..].iter().rev().take(3).cloned().collect();
+        quick.extend(all.iter().take(6 - quick.len()).cloned());
+        sync!(ui, get_quick_presets, set_quick_presets, quick);
+        let group = ui.get_preset_group();
+        all.retain(|p| group == "All" || p.group == group);
+        sync!(ui, get_presets, set_presets, all);
+    }
+
+    /// Show the running effect's settings in the Effects page.
+    fn refresh_fx(&self, ui: &AppWindow, m: &Manager, current: Rgb) {
+        let mine = my_colors(current, &m.settings.swatches);
+        let item = |name: &str, c: &[Rgb]| PaletteItem {
+            name: name.into(),
+            c1: to_color(c[0]),
+            c2: to_color(c[1 % c.len()]),
+            c3: to_color(c[2 % c.len()]),
+        };
+        let mut shown = mine.clone();
+        if let Running::Effect(f) = &m.running {
+            ui.set_fx_kind(EffectKind::ALL.iter().position(|k| *k == f.kind).unwrap_or(0) as i32);
+            ui.set_fx_speed(f.speed as f32);
+            ui.set_fx_dir(Direction::ALL.iter().position(|d| *d == f.direction).unwrap_or(0) as i32);
+            ui.set_fx_sync(f.synced);
+            if f.kind.uses_colors() && !f.colors.is_empty() {
+                let known = PALETTES.iter().position(|(_, c)| c[..] == f.colors[..]).map(|i| i as i32 + 1);
+                ui.set_fx_palette(if f.colors == mine { 0 } else { known.unwrap_or(-1) });
+                shown = f.colors.clone();
+            }
+        }
+        if let Some((_, c)) = usize::try_from(ui.get_fx_palette() - 1).ok().and_then(|i| PALETTES.get(i)) {
+            shown = c.to_vec();
+        }
+        ui.set_fx_colors(item("", &shown));
+        let mut rows = vec![item("My colours", &mine)];
+        rows.extend(PALETTES.iter().map(|(n, c)| item(n, c)));
+        sync!(ui, get_palettes, set_palettes, rows);
+    }
+
     fn refresh_all(&self) {
         let Some(ui) = self.ui() else { return };
         let m = self.m.lock();
@@ -309,8 +445,7 @@ impl Ctx {
             st.selection.clear();
             st.device_ids = ids;
         }
-        ui.set_devices(model(
-            m.devices
+        sync!(ui, get_devices, set_devices, m.devices
                 .iter()
                 .enumerate()
                 .map(|(i, d)| DeviceItem {
@@ -323,36 +458,18 @@ impl Ctx {
                     selected: i == st.device,
                     grouped: st.grouped.contains(&i),
                 })
-                .collect(),
-        ));
+                .collect());
         ui.set_current_device(st.device as i32);
-        ui.set_profiles(model(m.profiles.iter().map(|p| SharedString::from(p.name.as_str())).collect()));
+        sync!(ui, get_profiles, set_profiles, m.profiles.iter().map(|p| SharedString::from(p.name.as_str())).collect());
         ui.set_current_profile(
             m.active_profile.as_ref().and_then(|a| m.profiles.iter().position(|p| &p.name == a)).map(|i| i as i32).unwrap_or(-1),
         );
-        ui.set_presets(model(
-            m.all_presets()
-                .iter()
-                .map(|p| {
-                    let (cols, kind): (Vec<Rgb>, String) = match &p.look {
-                        Look::Static { color } => (vec![*color; 3], "Single colour".into()),
-                        Look::Hardware { color, mode, .. } => (vec![*color; 3], format!("Device mode: {mode}")),
-                        Look::Off => (vec![Rgb::BLACK; 3], "All off".into()),
-                        Look::Effect { effect } => {
-                            let c = if effect.kind.uses_colors() && !effect.colors.is_empty() {
-                                effect.colors.clone()
-                            } else {
-                                vec![Rgb::RED, Rgb::GREEN, Rgb::BLUE]
-                            };
-                            (c, format!("Effect: {}", effect.kind.label()))
-                        }
-                    };
-                    let g = |i: usize| to_color(cols[i.min(cols.len() - 1)]);
-                    PresetItem { name: p.name.clone().into(), builtin: p.builtin, c1: g(0), c2: g(1), c3: g(2), kind: kind.into() }
-                })
-                .collect(),
-        ));
-        ui.set_global_brightness(m.brightness as f32);
+        self.refresh_presets(&ui, &m);
+        ui.set_grouped_count(st.grouped.len() as i32);
+        if st.pending_brightness.is_none() {
+            ui.set_global_brightness(m.brightness as f32);
+        }
+        self.refresh_fx(&ui, &m, st.hsv.to_rgb());
         ui.set_all_off(m.all_off);
         ui.set_effect_running(!matches!(m.running, Running::Nothing));
         ui.set_effect_name(
@@ -368,16 +485,13 @@ impl Ctx {
         // New models rebuild the swatch rows and drop keyboard focus, so only replace them on change.
         let colors = (m.settings.recent_colors.clone(), m.settings.swatches.clone());
         if st.shown_colors.as_ref() != Some(&colors) {
-            ui.set_recent(model(colors.0.iter().take(10).map(|c| to_color(*c)).collect()));
-            ui.set_swatches(model(colors.1.iter().take(8).map(|c| to_color(*c)).collect()));
+            sync!(ui, get_recent, set_recent, colors.0.iter().take(10).map(|c| to_color(*c)).collect());
+            sync!(ui, get_swatches, set_swatches, colors.1.iter().take(8).map(|c| to_color(*c)).collect());
             st.shown_colors = Some(colors);
         }
-        ui.set_process_rules(model(
-            m.settings.process_rules.iter().map(|r| RuleItem { left: r.process.clone().into(), right: r.profile.clone().into() }).collect(),
-        ));
-        ui.set_schedule_rules(model(
-            m.settings.schedule.iter().map(|r| RuleItem { left: r.time.clone().into(), right: r.profile.clone().into() }).collect(),
-        ));
+        let rule = |left: &str, right: &str| RuleItem { left: left.into(), right: right.into() };
+        sync!(ui, get_process_rules, set_process_rules, m.settings.process_rules.iter().map(|r| rule(&r.process, &r.profile)).collect());
+        sync!(ui, get_schedule_rules, set_schedule_rules, m.settings.schedule.iter().map(|r| rule(&r.time, &r.profile)).collect());
         ui.set_start_on_login(m.settings.start_on_login);
         ui.set_openrgb_enabled(m.settings.openrgb_enabled);
         ui.set_openrgb_host(m.settings.openrgb_host.clone().into());
@@ -430,7 +544,7 @@ impl Ctx {
                 GlowItem { a: pick(0), b: pick(1), c: pick(2) }
             })
             .collect();
-        ui.set_device_glow(model(rows));
+        sync!(ui, get_device_glow, set_device_glow, rows);
     }
 
     fn refresh_device(&self) {
@@ -439,13 +553,13 @@ impl Ctx {
         self.refresh_device_glow(&ui, &m);
         let mut st = self.st.borrow_mut();
         let Some(d) = m.devices.get(st.device) else {
-            ui.set_leds(model(vec![]));
-            ui.set_modes(model(vec![]));
+            sync!(ui, get_leds, set_leds, vec![]);
+            sync!(ui, get_modes, set_modes, vec![]);
             ui.set_device_kind("".into());
             ui.set_device_info("".into());
             ui.set_device_title("".into());
             ui.set_can_save(false);
-            ui.set_slots(model(vec![]));
+            sync!(ui, get_slots, set_slots, vec![]);
             ui.set_mode_has_speed(false);
             ui.set_mode_has_brightness(false);
             ui.set_mode_has_colors(false);
@@ -479,7 +593,7 @@ impl Ctx {
         let aspect = picture_aspect(info.kind);
         ui.set_device_aspect(aspect);
         ui.set_led_spacing(led_spacing(&leds.iter().map(|l| (l.x, l.y)).collect::<Vec<_>>(), aspect));
-        ui.set_leds(model(leds));
+        sync!(ui, get_leds, set_leds, leds);
         ui.set_focused_led(st.focused);
         ui.set_selected_count(st.selection.iter().filter(|s| **s).count() as i32);
         ui.set_device_kind(info.kind.label().into());
@@ -487,7 +601,7 @@ impl Ctx {
         let vendor = if edition.is_empty() { info.vendor.clone() } else { format!("{} {edition}", info.vendor) };
         ui.set_device_info(format!("{vendor} · {} · {}", info.driver, info.location).into());
         ui.set_device_title(title.into());
-        ui.set_modes(model(info.modes.iter().map(|m| SharedString::from(m.name.as_str())).collect()));
+        sync!(ui, get_modes, set_modes, info.modes.iter().map(|m| SharedString::from(m.name.as_str())).collect());
         let mi = d.state.mode.min(info.modes.len().saturating_sub(1));
         ui.set_current_mode(mi as i32);
         if let Some(mode) = info.modes.get(mi) {
@@ -510,7 +624,7 @@ impl Ctx {
                     .collect()
             })
             .unwrap_or_default();
-        ui.set_slots(model(slots));
+        sync!(ui, get_slots, set_slots, slots);
     }
 
     /// Lightweight periodic update: live LED colours while effects run, and
@@ -523,25 +637,41 @@ impl Ctx {
         };
         self.flush_color();
         self.flush_home_color();
+        self.flush_brightness();
+        // Nothing to draw while the window is closed to the tray.
+        let Some(ui) = self.ui().filter(|ui| ui.window().is_visible()) else { return };
+        // Presets, Effects and Home show moving previews.
+        if matches!(ui.get_page(), 1 | 2 | 7) && !Theme::get(&ui).get_reduce_motion() {
+            ui.set_phase((ui.get_phase() + 0.0165) % 1.0);
+        }
         if gen != self.st.borrow().last_generation {
             self.refresh_all();
         } else if running {
             self.refresh_device();
-            if let Some(ui) = self.ui() {
-                let m = self.m.lock();
-                ui.set_reactive_status(m.reactive.as_ref().map(|r| r.status()).unwrap_or_default().into());
-                ui.set_reactive_name(m.reactive.as_ref().map(|r| r.label()).unwrap_or_default().into());
-                ui.set_reactive_level(m.reactive.as_ref().map(|r| r.level()).unwrap_or(0.0));
-            }
+            let m = self.m.lock();
+            ui.set_reactive_status(m.reactive.as_ref().map(|r| r.status()).unwrap_or_default().into());
+            ui.set_reactive_name(m.reactive.as_ref().map(|r| r.label()).unwrap_or_default().into());
+            ui.set_reactive_level(m.reactive.as_ref().map(|r| r.level()).unwrap_or(0.0));
         }
     }
 
-    fn effect_colors(&self) -> Vec<Rgb> {
-        let c = self.color();
+    /// The effect as set up on the Effects page.
+    fn chosen_effect(&self, ui: &AppWindow, kind: EffectKind) -> EffectConfig {
         let m = self.m.lock();
-        let mut v = vec![c];
-        v.extend(m.settings.swatches.iter().filter(|s| **s != c && **s != Rgb::WHITE).take(2).copied());
-        v
+        let picked = usize::try_from(ui.get_fx_palette() - 1).ok().and_then(|i| PALETTES.get(i));
+        let colors = match (&m.running, picked) {
+            (_, Some((_, c))) => c.to_vec(),
+            // -1: a preset brought its own colours, so keep those.
+            (Running::Effect(f), None) if ui.get_fx_palette() < 0 && !f.colors.is_empty() => f.colors.clone(),
+            _ => my_colors(self.color(), &m.settings.swatches),
+        };
+        EffectConfig {
+            kind,
+            speed: ui.get_fx_speed().round() as u8,
+            direction: Direction::ALL.get(ui.get_fx_dir() as usize).copied().unwrap_or_default(),
+            colors,
+            synced: ui.get_fx_sync(),
+        }
     }
 
     fn update_setup(&self) {
@@ -573,10 +703,6 @@ impl Ctx {
     }
 }
 
-fn parse_direction(s: &str) -> Direction {
-    Direction::ALL.into_iter().find(|d| d.label() == s).unwrap_or_default()
-}
-
 /// Give the window the app id `umbrella-rgb` (Wayland app_id, X11 WM_CLASS) so the
 /// desktop matches it to umbrella-rgb.desktop: taskbar, title bar and switcher then
 /// show the app icon instead of a generic one.
@@ -600,7 +726,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
     // The picker starts on the last colour the user chose.
     let first = m.lock().settings.recent_colors.first().copied().unwrap_or(Rgb::WHITE);
     let st = Rc::new(RefCell::new(UiState { hsv: first.to_hsv(), focused: -1, ..Default::default() }));
-    let ctx = Rc::new(Ctx { w: ui.as_weak(), m: m.clone(), st: st.clone() });
+    let ctx = Rc::new(Ctx { undo: RefCell::default(), w: ui.as_weak(), m: m.clone(), st: st.clone() });
 
     {
         let g = m.lock();
@@ -610,6 +736,22 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
         if !g.settings.tour_done {
             ui.set_tour_step(1);
         }
+        let labels = |f: fn(EffectKind) -> bool| model(EffectKind::ALL.iter().map(|k| f(*k)).collect());
+        ui.set_fx_kinds(model(EffectKind::ALL.iter().map(|k| SharedString::from(k.label())).collect()));
+        ui.set_fx_colored(labels(EffectKind::uses_colors));
+        ui.set_fx_directional(labels(EffectKind::uses_direction));
+        let mut groups: Vec<SharedString> = vec!["All".into()];
+        for (g, _) in grouped_presets() {
+            if !groups.iter().any(|x| x == g) {
+                groups.push(g.into());
+            }
+        }
+        groups.push("Yours".into());
+        ui.set_preset_groups(model(groups));
+        let t = &g.settings.temperature;
+        ui.set_temp_low(t.low_c.round() as i32);
+        ui.set_temp_high(t.high_c.round() as i32);
+        ui.set_temp_sensor(crate::reactive::list_sensors().iter().position(|s| s.id == t.sensor).unwrap_or(0) as i32);
         ui.set_sensors(model(crate::reactive::list_sensors().into_iter().map(|s| SharedString::from(s.id)).collect()));
     }
     // Undocumented: open a given page (used for documentation screenshots).
@@ -628,6 +770,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(ui) = w.upgrade() {
                 let _ = ui.show();
+                ui.window().set_minimized(false);
             }
         });
     });
@@ -817,7 +960,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
     {
         let c = ctx.clone();
         ui.on_global_brightness_changed(move |v| {
-            c.m.lock().set_brightness(v.round() as u8);
+            c.st.borrow_mut().pending_brightness = Some(v.round() as u8);
         });
     }
     {
@@ -1036,10 +1179,10 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
     }
     {
         let c = ctx.clone();
-        ui.on_home_effect(move |kind, speed| {
+        ui.on_home_effect(move |kind| {
             c.st.borrow_mut().grouped.clear();
             if let Some(ui) = c.w.upgrade() {
-                ui.invoke_start_effect(kind, speed, Direction::default().label().into(), true);
+                ui.invoke_start_effect(kind);
             }
         });
     }
@@ -1054,6 +1197,10 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
             st.pending_color = None;
             st.pending_home = Some(col);
         });
+    }
+    {
+        let c = ctx.clone();
+        ui.on_home_color_done(move || c.commit_color());
     }
     {
         let c = ctx.clone();
@@ -1092,7 +1239,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
                     if let Some(ui) = w.upgrade() {
                         match r {
                             Ok(col) => ui.invoke_hex_entered(col.to_hex().into()),
-                            Err(e) => ui.set_status(format!("Eyedropper: {e}").into()),
+                            Err(e) => toast(&ui, format!("Eyedropper: {e}")),
                         }
                     }
                 });
@@ -1153,11 +1300,18 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
         ui.on_delete_profile(move || {
             let cur = c.m.lock().active_profile.clone();
             if let Some(cur) = cur {
-                let r = c.m.lock().delete_profile(&cur);
-                c.status(match r {
-                    Ok(()) => format!("Deleted profile '{cur}'."),
-                    Err(e) => e,
-                });
+                let mut m = c.m.lock();
+                let old = m.profiles.iter().find(|p| p.name == cur).cloned();
+                let (rules, schedule) = (m.settings.process_rules.clone(), m.settings.schedule.clone());
+                let r = m.delete_profile(&cur);
+                drop(m);
+                match (r, old) {
+                    (Ok(()), Some(p)) => {
+                        c.status_undo(format!("Deleted profile '{cur}'."), Box::new(move |m| m.restore_profile(p, rules, schedule)))
+                    }
+                    (Err(e), _) => c.status(e),
+                    _ => {}
+                }
             }
         });
     }
@@ -1170,8 +1324,6 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
             let mut m = c.m.lock();
             if let Some(p) = m.all_presets().get(i as usize).cloned() {
                 m.apply_preset(&p, &targets);
-                drop(m);
-                c.status(format!("Applied preset '{}'.", p.name));
             }
         });
     }
@@ -1207,8 +1359,12 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
             if let Some(p) = m.all_presets().get(i as usize).cloned() {
                 let r = m.delete_preset(&p.name);
                 drop(m);
-                if let Err(e) = r {
-                    c.status(e);
+                match r {
+                    Ok(()) => c.status_undo(
+                        format!("Deleted preset '{}'.", p.name),
+                        Box::new(move |m| m.add_preset(&p.name, p.look).map(|_| ())),
+                    ),
+                    Err(e) => c.status(e),
                 }
             }
         });
@@ -1234,10 +1390,9 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
     // ---------------- effects and reactive ----------------
     {
         let c = ctx.clone();
-        ui.on_start_effect(move |kind, speed, dir, synced| {
-            let Some(k) = EffectKind::from_label(&kind) else { return };
-            let fx =
-                EffectConfig { kind: k, speed: speed.round() as u8, direction: parse_direction(&dir), colors: c.effect_colors(), synced };
+        ui.on_start_effect(move |kind| {
+            let (Some(k), Some(ui)) = (EffectKind::from_label(&kind), c.ui()) else { return };
+            let fx = c.chosen_effect(&ui, k);
             let targets: Vec<usize> = c.st.borrow().grouped.iter().copied().collect();
             let mut m = c.m.lock();
             for (i, d) in m.devices.iter_mut().enumerate() {
@@ -1245,6 +1400,54 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
             }
             m.set_effect(Some(fx));
             crate::sound::play(crate::sound::Sfx::On);
+        });
+    }
+    {
+        let c = ctx.clone();
+        // A setting changed: apply it to the running effect, on the same devices.
+        ui.on_tweak_effect(move || {
+            let Some(ui) = c.ui() else { return };
+            let kind = match &c.m.lock().running {
+                Running::Effect(f) => Some(f.kind),
+                _ => None,
+            };
+            if let Some(k) = kind {
+                let fx = c.chosen_effect(&ui, k);
+                let mut m = c.m.lock();
+                // Dimmed or switched off stays that way while settings change.
+                let off = m.all_off;
+                m.set_effect(Some(fx));
+                if off {
+                    m.set_all_off(true);
+                }
+            }
+            c.refresh_all();
+        });
+    }
+    {
+        let c = ctx.clone();
+        ui.on_filter_presets(move || {
+            if let Some(ui) = c.ui() {
+                c.refresh_presets(&ui, &c.m.lock());
+            }
+        });
+    }
+    {
+        let c = ctx.clone();
+        ui.on_untick_devices(move || {
+            c.st.borrow_mut().grouped.clear();
+            c.refresh_all();
+        });
+    }
+    {
+        let c = ctx.clone();
+        ui.on_undo(move || {
+            let Some(undo) = c.undo.take() else { return };
+            let r = undo(&mut c.m.lock());
+            c.status(match r {
+                Ok(()) => "Brought back.".to_string(),
+                Err(e) => e,
+            });
         });
     }
     {
@@ -1299,16 +1502,16 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
                 if r.is_ok() {
                     // Give udev a moment, then look again.
                     std::thread::sleep(Duration::from_millis(1500));
-                    m.lock().scan();
+                    m.lock().rescan();
                 }
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = w.upgrade() {
-                        ui.set_status(
+                        toast(
+                            &ui,
                             match r {
                                 Ok(_) => "Setup done. Devices rescanned.".to_string(),
                                 Err(e) => e,
-                            }
-                            .into(),
+                            },
                         );
                         ui.invoke_tour_next();
                     }
@@ -1327,7 +1530,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
                 let r = permissions::run_setup(&tables, false);
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(ui) = w.upgrade() {
-                        ui.set_status(r.unwrap_or_else(|e| e).into());
+                        toast(&ui, r.unwrap_or_else(|e| e));
                         // tour-next refreshes the setup state (update_setup) without moving the tour.
                         ui.invoke_tour_next();
                     }
@@ -1396,9 +1599,25 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
     {
         let c = ctx.clone();
         ui.on_rescan(move || {
-            c.m.lock().scan();
-            c.update_setup();
-            c.status("Rescanned.");
+            // Can take seconds with slow buses, so keep it off the UI thread.
+            let Some(ui) = c.ui() else { return };
+            ui.set_scanning(true);
+            let (w, m) = (c.w.clone(), c.m.clone());
+            std::thread::spawn(move || {
+                let n = {
+                    let mut g = m.lock();
+                    g.rescan();
+                    g.devices.len()
+                };
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(ui) = w.upgrade() {
+                        ui.set_scanning(false);
+                        toast(&ui, format!("Found {n} {}.", if n == 1 { "device" } else { "devices" }));
+                        // Refreshes the setup state without moving the tour.
+                        ui.invoke_tour_next();
+                    }
+                });
+            });
         });
     }
     {
@@ -1607,7 +1826,7 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
         g.reactive = None;
         // The effects thread keeps the Manager alive, so controllers would never be
         // dropped: close them now so deferred writes (Fusion2 hub apply) go out.
-        g.devices.clear();
+        g.close();
     }
     let _ = ui.window().hide();
     Ok(())

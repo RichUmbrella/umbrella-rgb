@@ -2,7 +2,7 @@
 //! Desktop integration: start on login, automatic profile switching by
 //! running program and time, and restoring the profile after suspend.
 
-use crate::manager::Manager;
+use crate::manager::{Manager, Remembered};
 use parking_lot::Mutex;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -74,8 +74,8 @@ pub fn running_processes() -> Vec<String> {
 
 #[derive(Default)]
 pub struct AutoState {
-    /// Profile to return to when the matched program exits.
-    previous: Option<String>,
+    /// Look to return to when the matched program exits.
+    previous: Option<Remembered>,
     /// Rule that is currently in force.
     active_process: Option<String>,
     last_minute: Option<(u8, u32)>,
@@ -88,11 +88,18 @@ pub fn automation_step(m: &mut Manager, st: &mut AutoState, procs: &[String], no
         .settings
         .process_rules
         .iter()
-        .find(|r| procs.iter().any(|p| p.eq_ignore_ascii_case(&r.process) || p.to_lowercase().starts_with(&r.process.to_lowercase())))
+        .find(|r| {
+            // The kernel cuts process names to 15 bytes, so longer rule names must be cut too.
+            let want: Vec<u8> = r.process.to_lowercase().bytes().take(15).collect();
+            procs.iter().any(|p| p.to_lowercase().as_bytes().starts_with(&want))
+        })
         .cloned();
     match (&hit, &st.active_process) {
-        (Some(r), None) => {
-            st.previous = m.active_profile.clone();
+        // Also when one program hands over to another without a gap.
+        (Some(r), active) if active.as_deref() != Some(r.process.as_str()) => {
+            if active.is_none() {
+                st.previous = Some(m.remember());
+            }
             st.active_process = Some(r.process.clone());
             if m.apply_profile(&r.profile).is_ok() {
                 switched = Some(r.profile.clone());
@@ -101,9 +108,8 @@ pub fn automation_step(m: &mut Manager, st: &mut AutoState, procs: &[String], no
         (None, Some(_)) => {
             st.active_process = None;
             if let Some(p) = st.previous.take() {
-                if m.apply_profile(&p).is_ok() {
-                    switched = Some(p);
-                }
+                m.put_back(p);
+                switched = Some(m.active_profile.clone().unwrap_or_else(|| "previous look".into()));
             }
         }
         _ => {}
@@ -158,14 +164,7 @@ pub fn spawn_resume_watcher(m: Arc<Mutex<Manager>>) {
                     if !going_to_sleep {
                         // Give USB devices a moment to come back.
                         std::thread::sleep(Duration::from_secs(2));
-                        let mut g = m.lock();
-                        g.scan();
-                        match g.active_profile.clone().or(g.settings.last_profile.clone()) {
-                            Some(p) => {
-                                let _ = g.apply_profile(&p);
-                            }
-                            None => g.set_all_off(false),
-                        }
+                        m.lock().rescan();
                         log::info!("restored lighting after resume");
                     }
                 }
@@ -200,6 +199,16 @@ mod tests {
         // Schedule does not override a running game.
         assert_eq!(automation_step(&mut m, &mut st, &["steam".into()], (0, 22 * 60)), None);
         assert_eq!(automation_step(&mut m, &mut st, &[], (0, 22 * 60 + 1)).as_deref(), Some("Desk"));
+        // A look that was never saved as a profile comes back too, also after a second program.
+        m.active_profile = None;
+        m.set_all_off(true);
+        m.settings.process_rules.push(ProcessRule { process: "a-very-long-program-name".into(), profile: "Night".into() });
+        let mut st = AutoState::default();
+        assert_eq!(automation_step(&mut m, &mut st, &["steam".into()], (0, 1)).as_deref(), Some("Game"));
+        assert_eq!(automation_step(&mut m, &mut st, &["a-very-long-pro".into()], (0, 1)).as_deref(), Some("Night"));
+        assert!(!m.all_off);
+        assert!(automation_step(&mut m, &mut st, &[], (0, 1)).is_some());
+        assert!(m.all_off && m.active_profile.is_none());
         let mut st = AutoState::default();
         assert_eq!(automation_step(&mut m, &mut st, &[], (2, 22 * 60)).as_deref(), Some("Night"));
         // Fires once per minute.

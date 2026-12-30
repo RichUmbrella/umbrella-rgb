@@ -15,7 +15,7 @@ Licence: **GPL-2.0-or-later** (see [LICENSE](LICENSE)).
 <table>
   <tr>
     <td><img src="docs/screenshots/devices.png" alt="Devices page: a picture of the graphics card with a colour wheel, hex and RGB inputs"></td>
-    <td><img src="docs/screenshots/effects.png" alt="Effects page: eight software effects with speed and direction"></td>
+    <td><img src="docs/screenshots/effects.png" alt="Effects page: twelve software effects with a live settings panel"></td>
   </tr>
   <tr>
     <td align="center"><b>Devices</b>: pick LEDs on a picture of each device</td>
@@ -125,11 +125,11 @@ If no SMBus is found on an AMD board, see [Kernel parameters](#kernel-parameters
 
 ## Using it
 
-- **Lighting**: pick a device, click LEDs (Shift/Ctrl to add, drag a box to select many, arrow keys and Space work too), choose a colour on the wheel. Tick several devices and press *Apply to ticked devices* to give them one look.
-- **Presets**: Static White, Rainbow Wave, Ocean, Sunset, Breathing Red, Starry Night, Off, plus your own (rename, duplicate, delete).
-- **Effects**: Rainbow, spectrum cycle, breathing, wave, ripple, gradient, starfield, comet. With *Sync across devices* one effect flows across GPU, RAM and fans in their physical order. Frame rate is adjustable (default 30 fps).
+- **Lighting**: pick a device, click LEDs (Shift/Ctrl to add, drag a box to select many, arrow keys and Space work too), choose a colour on the wheel. Tick several devices and press *Copy look to N ticked* to give them one look.
+- **Presets**: 35 built-in looks in five groups (vivid, calm, nature, seasonal, solid), plus your own (rename, copy, delete with undo). One click applies a look.
+- **Effects**: Rainbow, spectrum cycle, breathing, wave, ripple, gradient, starfield, comet, fire, aurora, scanner, rain. Speed, direction, colours and ready-made palettes change live while an effect runs. With *Flow across all devices* one effect flows across GPU, RAM and fans in their physical order. Frame rate is adjustable (default 30 fps).
 - **Reactive**: music (PipeWire, spectrum or beat pulse), screen (XDG ScreenCast portal; needs GStreamer's PipeWire plugin), temperature (hwmon sensors with a cold→hot gradient).
-- **Profiles & automation**: save everything as a profile; switch from the top bar, the tray, the CLI, when a program runs, or at a time of day. The last profile is restored at login and after resume.
+- **Profiles & automation**: save everything as a profile; switch from the top bar, the tray, the CLI, when a program runs, or at a time of day. Your last look is restored at login and after resume.
 - **All lights off** and **global brightness** are always in the top bar.
 
 ### Command line

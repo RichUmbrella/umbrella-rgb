@@ -151,9 +151,11 @@ impl Hub {
     }
 
     fn send_apply(&mut self) -> Result<(), DriverError> {
-        let mask = std::mem::take(&mut self.pending);
         self.last_apply = Some(std::time::Instant::now());
-        self.dev.send_feature(&apply_packet(mask)).map(|_| ())
+        // Cleared only once it is out, so a failed send is tried again on the next flush.
+        self.dev.send_feature(&apply_packet(self.pending))?;
+        self.pending = 0;
+        Ok(())
     }
 
     /// One effect packet per slot, then one apply. Inside the gap the apply is
