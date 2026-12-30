@@ -445,7 +445,11 @@ impl Ctx {
             st.selection.clear();
             st.device_ids = ids;
         }
-        sync!(ui, get_devices, set_devices, m.devices
+        sync!(
+            ui,
+            get_devices,
+            set_devices,
+            m.devices
                 .iter()
                 .enumerate()
                 .map(|(i, d)| DeviceItem {
@@ -458,7 +462,8 @@ impl Ctx {
                     selected: i == st.device,
                     grouped: st.grouped.contains(&i),
                 })
-                .collect());
+                .collect()
+        );
         ui.set_current_device(st.device as i32);
         sync!(ui, get_profiles, set_profiles, m.profiles.iter().map(|p| SharedString::from(p.name.as_str())).collect());
         ui.set_current_profile(
@@ -1361,10 +1366,9 @@ pub fn run(cli: &Cli) -> anyhow::Result<()> {
                 let r = m.delete_preset(&p.name);
                 drop(m);
                 match r {
-                    Ok(()) => c.status_undo(
-                        format!("Deleted preset '{}'.", p.name),
-                        Box::new(move |m| m.add_preset(&p.name, p.look).map(|_| ())),
-                    ),
+                    Ok(()) => {
+                        c.status_undo(format!("Deleted preset '{}'.", p.name), Box::new(move |m| m.add_preset(&p.name, p.look).map(|_| ())))
+                    }
                     Err(e) => c.status(e),
                 }
             }
