@@ -7,6 +7,7 @@
 
 use crate::i2c::{readonly_dump, I2cDevice, I2cProbe};
 use crate::{fit_colors, mode_of, DriverError, RgbController};
+use std::time::{Duration, Instant};
 use umbrella_core::{ColorMode, DeviceInfo, DeviceState, DeviceType, Led, Mode, Rgb, Zone, ZoneType};
 
 /// Mode register: the card accepts at most ~9 updates per second here.
@@ -272,12 +273,47 @@ fn held_mode(layout: Layout, mode: u8) -> u8 {
     }
 }
 
+/// Leaves out effect packets nobody would see, on cards that hold their colours. The amdgpu bus
+/// keeps a CPU core busy for about 9 ms per packet, so every packet counts.
+#[derive(Default)]
+struct FrameGate {
+    /// What each zone shows and when it was sent.
+    sent: Vec<([u8; PACKET], Instant)>,
+}
+
+impl FrameGate {
+    /// Smallest colour step (per channel, of 255) worth sending at once.
+    const STEP: u8 = 5;
+    /// A smaller difference goes out after this long, so a fade always ends on its exact colour.
+    const SETTLE: Duration = Duration::from_millis(400);
+    /// Send unchanged zones again this often, in case the card reset itself.
+    const REFRESH: Duration = Duration::from_secs(10);
+
+    fn due(&mut self, pkts: &[[u8; PACKET]], now: Instant) -> Vec<[u8; PACKET]> {
+        if self.sent.len() != pkts.len() {
+            self.sent = pkts.iter().map(|p| (*p, now)).collect();
+            return pkts.to_vec();
+        }
+        let mut out = Vec::new();
+        for (p, (old, at)) in pkts.iter().zip(&mut self.sent) {
+            let step = p.iter().zip(old.iter()).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+            let age = now.duration_since(*at);
+            if step >= Self::STEP || (step > 0 && age >= Self::SETTLE) || age >= Self::REFRESH {
+                (*old, *at) = (*p, now);
+                out.push(*p);
+            }
+        }
+        out
+    }
+}
+
 pub struct Fusion2Blackwell {
     info: DeviceInfo,
     dev: I2cDevice,
     probe: I2cProbe,
     proto: Protocol,
     identify_reply: [u8; 4],
+    gate: FrameGate,
 }
 
 impl Fusion2Blackwell {
@@ -289,7 +325,7 @@ impl Fusion2Blackwell {
             log::info!("{}: 0x{:02X} identify reply {:02X?} is not a Fusion 2 Blackwell controller", dev.bus_name(), dev.addr(), reply);
             return Ok(None);
         }
-        Ok(Some(Fusion2Blackwell { info, dev, probe, proto: Protocol::new(layout), identify_reply: reply }))
+        Ok(Some(Fusion2Blackwell { info, dev, probe, proto: Protocol::new(layout), identify_reply: reply, gate: FrameGate::default() }))
     }
 
     fn zone_leds(&self, colors: &[Rgb]) -> Vec<Vec<Rgb>> {
@@ -311,6 +347,7 @@ impl RgbController for Fusion2Blackwell {
     }
 
     fn apply(&mut self, s: &DeviceState) -> Result<(), DriverError> {
+        self.gate = FrameGate::default();
         let m = mode_of(&self.info, s).clone();
         let off = m.value == MODE_OFF;
         let mode = if off { MODE_STATIC } else { held_mode(self.proto.layout, m.value as u8) };
@@ -334,8 +371,16 @@ impl RgbController for Fusion2Blackwell {
     fn set_leds(&mut self, colors: &[Rgb]) -> Result<(), DriverError> {
         let base = ZoneConfig { brightness: BRIGHTNESS_MAX as u8, speed: 3, ..Default::default() };
         let leds = self.zone_leds(colors);
-        let pkts = self.proto.update(held_mode(self.proto.layout, MODE_DIRECT), base, None, &leds);
-        self.send(&pkts)
+        let mut pkts = self.proto.update(held_mode(self.proto.layout, MODE_DIRECT), base, None, &leds);
+        // Only cards driven in Static keep a zone that isn't sent again.
+        if self.proto.layout == Layout::Gaming {
+            pkts = self.gate.due(&pkts, Instant::now());
+        }
+        let sent = self.send(&pkts);
+        if sent.is_err() {
+            self.gate = FrameGate::default();
+        }
+        sent
     }
 
     fn save_to_device(&mut self) -> Result<(), DriverError> {
@@ -431,6 +476,18 @@ mod tests {
         assert_eq!(held_mode(Layout::Gaming, MODE_BREATHING), MODE_BREATHING);
         assert_eq!(held_mode(Layout::Single, MODE_DIRECT), MODE_DIRECT);
         assert_eq!(build_info("g".into(), "g", String::new(), None, Layout::Gaming).min_write_interval_ms, 112);
+    }
+
+    #[test]
+    fn frame_gate_leaves_out_only_steps_too_small_to_see() {
+        let (a, near, far, t) = ([10u8; PACKET], [12u8; PACKET], [40u8; PACKET], Instant::now());
+        let at = |ms| t + Duration::from_millis(ms);
+        let mut g = FrameGate::default();
+        assert_eq!(g.due(&[a, a], at(0)), vec![a, a]);
+        assert_eq!(g.due(&[near, far], at(112)), vec![far], "a visible step is never held back");
+        assert_eq!(g.due(&[near, far], at(450)), vec![near], "the exact colour follows");
+        assert!(g.due(&[near, far], at(900)).is_empty(), "nothing changed");
+        assert_eq!(g.due(&[near, far], at(10_500)), vec![near, far], "full refresh");
     }
 
     #[test]

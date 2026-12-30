@@ -632,9 +632,10 @@ impl Ctx {
     /// automation, hot-plug).
     fn tick(&self) {
         // A background rescan or resume restore can hold the manager for seconds; skip frames instead of freezing.
-        let Some((gen, running)) = self.m.try_lock().map(|m| (m.generation, !matches!(m.running, Running::Nothing))) else {
-            return;
-        };
+        // An effect on real hardware holds it for most of each frame, so wait for the gap between two frames.
+        let Some(m) = self.m.try_lock_for(Duration::from_millis(30)) else { return };
+        let (gen, running) = (m.generation, !m.all_off && !matches!(m.running, Running::Nothing));
+        drop(m);
         self.flush_color();
         self.flush_home_color();
         self.flush_brightness();

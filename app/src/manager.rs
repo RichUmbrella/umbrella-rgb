@@ -390,6 +390,10 @@ impl Manager {
             self.canvas = None;
         }
         self.all_off = false;
+        // Set by hand one after another, the last device ends the effect.
+        if !matches!(self.running, Running::Nothing) && !(0..self.devices.len()).any(|k| self.effect_drives(k)) {
+            return self.set_effect(None);
+        }
         self.write_state(i);
         self.touch();
     }
@@ -1022,6 +1026,19 @@ mod tests {
         m.apply_preset(&p(Rgb::new(0, 0, 255)), &[]);
         // Before: each extra view on the controller slept out a 20 ms gap.
         assert!(t.elapsed() < Duration::from_millis(15), "{:?}", t.elapsed());
+    }
+
+    #[test]
+    fn setting_every_device_by_hand_ends_the_effect() {
+        let (_t, mut m) = mgr();
+        m.set_effect(Some(EffectConfig::new(umbrella_core::EffectKind::Wave)));
+        for i in 0..m.devices.len() {
+            assert!(matches!(m.running, Running::Effect(_)));
+            m.set_led_colors(i, &[], Rgb::new(0, 0, 255));
+        }
+        assert!(matches!(m.running, Running::Nothing));
+        assert!(m.settings.last_effect.is_none(), "must not come back at the next start");
+        assert!(m.devices.iter().all(|d| d.state.colors.iter().all(|c| *c == Rgb::new(0, 0, 255))));
     }
 
     #[test]
